@@ -48,6 +48,15 @@ i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
 });
 
+/** True once the visitor has picked a language themselves. */
+export function hasLanguageChoice(): boolean {
+  try {
+    return !!localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return false;
+  }
+}
+
 /** Remember the visitor's pick (called by the language selector, not by page loads). */
 export function rememberLanguage(lng: SupportedLanguage) {
   try {

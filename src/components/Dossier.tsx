@@ -2,6 +2,7 @@ import { useEffect, useRef, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Masthead } from './ui/Masthead';
 import { MetaRow } from './ui/MetaRow';
+import { LangHint } from './ui/LangHint';
 import { Figure } from './ui/Figure';
 import { SpecTable } from './ui/SpecTable';
 import { Devlogs, GameMast, PlayButtons, useSpecs } from './Cahier';
@@ -62,6 +63,7 @@ export function Dossier({ game, onClose, onOpen }: { game: Game; onClose: () => 
             </button>
           }
         />
+        <LangHint />
 
         <div className="rule-b py-6 md:py-8">
           <Masthead as="h1" lines={[<GameMast key="m" game={game} />]} />

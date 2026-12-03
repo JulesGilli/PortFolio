@@ -1,6 +1,7 @@
 import { useRef, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MetaRow } from './ui/MetaRow';
+import { LangHint } from './ui/LangHint';
 import { BASE_CAHIER, FEATURED, GAMES, PLAYABLE_HERE } from '../data/games';
 import { cahierStyle, useCahierSection } from '../issue';
 import { toolsData } from '../data/toolsData';
@@ -23,6 +24,7 @@ export function Cover() {
     >
       <div className="page flex flex-1 flex-col">
         <MetaRow left={t('cover.kicker')} center={t('cover.role')} right="p. 01" />
+        <LangHint />
 
         <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
           <h1 className="t-meta">Jules Gilli</h1>
