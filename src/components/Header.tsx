@@ -14,7 +14,7 @@ const NAV = [
 ] as const;
 
 /** Reads the cahier currently printed on :root (set by issue.ts). */
-function useCurrentCahier() {
+export function useCurrentCahier() {
   const [id, setId] = useState<string>('base');
   useEffect(() => {
     const root = document.documentElement;

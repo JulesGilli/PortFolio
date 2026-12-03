@@ -26,7 +26,8 @@
       "contact": "Contact"
     },
     "note": "Games marked “playable here” run inside the page, nothing to install. Keyboard recommended.",
-    "stats": "{{games}} games · {{playable}} playable here · {{tools}} Asset Store tools · {{downloads}},000+ downloads"
+    "stats": "{{games}} games · {{playable}} playable here · {{tools}} Asset Store tools · {{downloads}},000+ downloads",
+    "statement": "I make short [hello-garden], tense [eco] games [hors-antenne], and tools when the games need them."
   },
   "cahier": {
     "label": "Chapter",
@@ -379,5 +380,47 @@
     "playlist": "Full playlist on YouTube",
     "count": "{{n}} videos, in French",
     "short": "devlogs"
+  },
+  "dock": {
+    "label": "Actions",
+    "play": "Play {{title}}",
+    "playShort": "Play",
+    "download": "Download {{title}}",
+    "downloadShort": "Download",
+    "games": "See the games",
+    "write": "Write"
+  },
+  "quiet": {
+    "team": "team of {{n}}"
+  },
+  "faq": {
+    "label": "Questions",
+    "title": "Frequent questions",
+    "items": [
+      {
+        "q": "What do you do, exactly?",
+        "a": "Short games, each built around one strong mechanic. I make them with Unity, in C#. And editor tools when a project needs them."
+      },
+      {
+        "q": "Can I play right now?",
+        "a": "Yes. {{playable}} games run inside this page, nothing to install. The others download from itch.io."
+      },
+      {
+        "q": "What are you working on?",
+        "a": "Two games. Hello, Garden, a tower defense where the turrets run the C# you write: free Windows demo, full game coming to Steam. And Feel, a first-person exploration where you learn to read the sky of 1377, told in seven devlogs."
+      },
+      {
+        "q": "Alone or in a team?",
+        "a": "Both. Alone on Hello, Garden, Feel, ECO and Mirapyde. With Enzo Alfred on Hors Antenne and Color GAP. Project lead of a team of five on Whispers of the Tree."
+      },
+      {
+        "q": "Any awards?",
+        "a": "Two. Hors Antenne finished first out of 51 games at the Dev&Play Jam 2026. Color GAP received the Jury's Favorite at the Global Game Jam 2026."
+      },
+      {
+        "q": "And the Unity tools?",
+        "a": "{{tools}} editor tools published on the Asset Store, downloaded more than {{downloads}},000 times. Built for my own projects, then shared."
+      }
+    ]
   }
 }

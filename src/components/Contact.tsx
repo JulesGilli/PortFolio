@@ -22,7 +22,7 @@ export function Contact() {
   const { unlock } = useAchievements();
   const [copied, setCopied] = useState(false);
   const footerRef = useRef<HTMLElement>(null);
-  const n = FEATURED.length + 4;
+  const n = FEATURED.length + 5;
 
   useEffect(() => {
     const el = footerRef.current;
@@ -94,7 +94,7 @@ export function Contact() {
       </section>
 
       <footer ref={footerRef} className="border-t border-ink bg-paper text-ink">
-        <div className="page t-meta grid gap-3 py-5 md:grid-cols-3">
+        <div className="page t-meta grid gap-3 pb-28 pt-5 md:grid-cols-3">
           <span>{t('footer.rights', { year: new Date().getFullYear() })}</span>
           <span className="ink2">{t('footer.colophon')}</span>
           <a href="#hero" className="u-link md:text-right">

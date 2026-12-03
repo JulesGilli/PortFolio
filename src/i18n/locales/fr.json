@@ -26,7 +26,8 @@
       "contact": "Contact"
     },
     "note": "Les jeux marqués « jouable ici » se lancent dans la page, sans rien installer. Clavier recommandé.",
-    "stats": "{{games}} jeux · {{playable}} jouables ici · {{tools}} outils Asset Store · {{downloads}} 000+ téléchargements"
+    "stats": "{{games}} jeux · {{playable}} jouables ici · {{tools}} outils Asset Store · {{downloads}} 000+ téléchargements",
+    "statement": "Je fais des jeux [hello-garden] courts [eco] et nerveux [hors-antenne], et des outils quand les jeux en ont besoin."
   },
   "cahier": {
     "label": "Cahier",
@@ -379,5 +380,47 @@
     "playlist": "Toute la playlist sur YouTube",
     "count": "{{n}} vidéos",
     "short": "devlogs"
+  },
+  "dock": {
+    "label": "Actions",
+    "play": "Jouer à {{title}}",
+    "playShort": "Jouer",
+    "download": "Télécharger {{title}}",
+    "downloadShort": "Télécharger",
+    "games": "Voir les jeux",
+    "write": "Écrire"
+  },
+  "quiet": {
+    "team": "équipe de {{n}}"
+  },
+  "faq": {
+    "label": "Questions",
+    "title": "Questions fréquentes",
+    "items": [
+      {
+        "q": "Tu fais quoi, exactement ?",
+        "a": "Des jeux courts, construits autour d'une seule idée mécanique forte. Je les fais avec Unity, en C#. Et des outils d'éditeur quand un projet en a besoin."
+      },
+      {
+        "q": "On peut jouer tout de suite ?",
+        "a": "Oui. {{playable}} jeux se lancent dans cette page, sans rien installer. Les autres se téléchargent sur itch.io."
+      },
+      {
+        "q": "Tu travailles sur quoi en ce moment ?",
+        "a": "Deux jeux. Hello, Garden, un tower defense où les tourelles exécutent le C# que tu écris : démo gratuite sur Windows, jeu complet prévu sur Steam. Et Feel, une exploration à la première personne où l'on apprend à lire le ciel de 1377, racontée en sept devlogs."
+      },
+      {
+        "q": "Seul ou en équipe ?",
+        "a": "Les deux. Seul sur Hello, Garden, Feel, ECO et Mirapyde. À deux avec Enzo Alfred sur Hors Antenne et Color GAP. Chef de projet d'une équipe de cinq sur Whispers of the Tree."
+      },
+      {
+        "q": "Des prix ?",
+        "a": "Deux. Hors Antenne a terminé premier sur 51 jeux à la Dev&Play Jam 2026. Color GAP a reçu le Jury's Favorite à la Global Game Jam 2026."
+      },
+      {
+        "q": "Et les outils Unity ?",
+        "a": "{{tools}} outils d'éditeur publiés sur l'Asset Store, téléchargés plus de {{downloads}} 000 fois. Construits pour mes propres projets, puis partagés."
+      }
+    ]
   }
 }

@@ -386,3 +386,105 @@ img {
     animation: none;
   }
 }
+
+/* ============================================================
+   The quiet edition: one idea per screen, hierarchy by space.
+   ============================================================ */
+.t-statement {
+  font-family: 'Archivo Variable', Archivo, sans-serif;
+  font-weight: 500;
+  font-size: clamp(28px, 4.2vw, 60px);
+  line-height: 1.16;
+  letter-spacing: -0.035em;
+  max-width: 21ch;
+  text-wrap: balance;
+}
+.t-question {
+  font-family: 'Archivo Variable', Archivo, sans-serif;
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 28px;
+  letter-spacing: -0.02em;
+}
+
+/* A capture set inside a sentence */
+.inline-shot {
+  display: inline-block;
+  height: 0.78em;
+  aspect-ratio: 16 / 9;
+  margin: 0 0.06em 0 0.22em;
+  vertical-align: -0.06em;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  overflow: hidden;
+}
+.inline-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.inline-shot:hover {
+  outline: 2px solid var(--spot);
+  outline-offset: 2px;
+}
+
+/* The dock: a printed label that follows the reader */
+.dock {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  z-index: 45;
+  display: flex;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--paper);
+  border: 1px solid var(--paper);
+  font-family: 'Archivo Variable', Archivo, sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.dock > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 18px;
+  cursor: pointer;
+  /* buttons do not inherit these from the bar */
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: uppercase;
+}
+.dock > * + * {
+  border-left: 1px solid var(--paper);
+}
+.dock > *:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+.dock .dock-main {
+  background: var(--spot);
+  color: var(--on-spot);
+}
+.dock .dock-main:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+@media (max-width: 767px) {
+  .dock {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    transform: none;
+  }
+  .dock .dock-main {
+    flex: 1;
+    justify-content: center;
+  }
+  .dock .dock-extra {
+    display: none;
+  }
+}

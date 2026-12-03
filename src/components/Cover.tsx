@@ -1,84 +1,87 @@
-import { useRef, type CSSProperties } from 'react';
+import { useRef, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Masthead } from './ui/Masthead';
 import { MetaRow } from './ui/MetaRow';
-import { BASE_CAHIER } from '../data/games';
+import { BASE_CAHIER, FEATURED, GAMES, PLAYABLE_HERE, bySlug, shotSrc } from '../data/games';
 import { cahierStyle, useCahierSection } from '../issue';
-import { FEATURED, GAMES, PLAYABLE_HERE } from '../data/games';
 import { toolsData } from '../data/toolsData';
 
-const TOC = [
-  ...FEATURED.map((g, i) => ({ n: i + 2, label: g.title, href: `#cahier-${g.slug}` })),
-  { n: FEATURED.length + 2, label: 'index', href: '#games' },
-  { n: FEATURED.length + 3, label: 'tools', href: '#tools' },
-  { n: FEATURED.length + 4, label: 'contact', href: '#contact' },
-];
+/**
+ * The statement carries `[slug]` tokens: each becomes a small capture of that game,
+ * set inside the sentence and linked to its cahier.
+ */
+function Statement({ text }: { text: string }) {
+  const chunks = text.split(/\s*\[([a-z-]+)\]/);
+  const parts: ReactNode[] = [];
+  for (let i = 0; i < chunks.length; i += 2) {
+    let words = chunks[i];
+    const game = i + 1 < chunks.length ? bySlug(chunks[i + 1]) : undefined;
+    if (!game || !game.shots[0]) {
+      if (words) parts.push(words);
+      continue;
+    }
+    // the capture stays glued to the word before it and to the punctuation after it: it never starts a line
+    const cut = words.lastIndexOf(' ') + 1;
+    const lastWord = words.slice(cut);
+    words = words.slice(0, cut);
+    const after = (chunks[i + 2] ?? '').match(/^[,.;:!?]+/)?.[0] ?? '';
+    if (after) chunks[i + 2] = chunks[i + 2].slice(after.length);
+    if (words) parts.push(words);
+    parts.push(
+      <span key={game.slug} className="whitespace-nowrap">
+        {lastWord}
+        <a href={`#cahier-${game.slug}`} className="inline-shot" aria-label={game.title} title={game.title}>
+          <img src={shotSrc(game.slug, game.shots[0], 400)} alt="" width={160} height={90} decoding="async" />
+        </a>
+        {after}
+      </span>,
+    );
+  }
+  return <>{parts}</>;
+}
 
-/** Page 01: cover + editorial. Who, what, where to go. */
+/** Page 01: one sentence, and nothing else to read before the games. */
 export function Cover() {
   const { t } = useTranslation();
   const baseRef = useRef<HTMLElement>(null);
   useCahierSection(baseRef, BASE_CAHIER);
   const totalDownloads = toolsData.reduce((s, tool) => s + (parseInt(tool.downloads.replace(/[^\d]/g, ''), 10) || 0), 0);
+  const first = FEATURED[0];
 
   return (
-    <section ref={baseRef} style={cahierStyle(BASE_CAHIER) as CSSProperties} id="hero" className="flex min-h-[100svh] flex-col bg-paper pt-12 text-ink md:pt-14" aria-labelledby="cover-title">
+    <section
+      ref={baseRef}
+      style={cahierStyle(BASE_CAHIER) as CSSProperties}
+      id="hero"
+      className="flex min-h-[100svh] flex-col bg-paper pt-12 text-ink md:pt-14"
+      aria-labelledby="cover-title"
+    >
       <div className="page flex flex-1 flex-col">
         <MetaRow left={t('cover.kicker')} center={t('cover.role')} right="p. 01" />
 
-        <div className="grid-12 flex-1 py-10 md:py-16">
-          <div className="col-span-4 md:col-span-7 md:border-r md:border-ink md:pr-6">
-            <Masthead as="h1" lines={['Jules', 'Gilli']} className="[--mast-size:clamp(64px,13.9vw,200px)]" />
-            <p id="cover-title" className="t-deck mt-8 max-w-[26ch]">
-              {t('cover.deck')}
-            </p>
-            <p className="t-body mt-6">{t('cover.bio')}</p>
-
-            <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-4">
-              <a href="#games" className="btn w-full md:w-auto">
-                {t('cover.cta')} ↓
-              </a>
-              <a href="https://jules-gilli.itch.io" target="_blank" rel="noopener noreferrer" className="t-ui u-link">
-                itch.io ↗
-              </a>
-              <a href="https://github.com/JulesGilli" target="_blank" rel="noopener noreferrer" className="t-ui u-link">
-                GitHub ↗
-              </a>
-              <a href="https://www.linkedin.com/in/jules-gilli/" target="_blank" rel="noopener noreferrer" className="t-ui u-link">
-                LinkedIn ↗
-              </a>
-            </div>
-          </div>
-
-          <div className="col-span-4 mt-12 md:col-span-4 md:col-start-9 md:mt-0">
-            <h2 className="t-meta rule-b pb-2">{t('cover.toc')}</h2>
-            <ol className="mt-1">
-              {TOC.map((item) => (
-                <li key={item.href}>
-                  <a href={item.href} className="row-inv leader min-h-[44px] items-center px-1 py-2">
-                    <span className="t-cell-strong">
-                      <span className="t-meta ink2 mr-3 inline-block w-6">{String(item.n).padStart(2, '0')}</span>
-                      {item.href.startsWith('#cahier') ? item.label : t(`cover.tocLabels.${item.label}`)}
-                    </span>
-                    <span className="t-meta">p. {String(item.n).padStart(2, '0')}</span>
-                  </a>
-                </li>
-              ))}
-            </ol>
-
-            <p className="t-meta ink2 mt-10 max-w-[36ch]">{t('cover.note')}</p>
-          </div>
+        <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
+          <h1 className="t-meta">Jules Gilli</h1>
+          <p id="cover-title" className="t-statement mt-8">
+            <Statement text={t('cover.statement')} />
+          </p>
+          <p className="t-meta ink2 mt-10">
+            {t('cover.stats', {
+              games: GAMES.filter((g) => g.slug !== 'speed-typo').length,
+              playable: PLAYABLE_HERE,
+              tools: toolsData.length,
+              downloads: Math.floor(totalDownloads / 1000),
+            })}
+          </p>
         </div>
 
         <MetaRow
           rule="t"
-          left={t('cover.stats', {
-            games: GAMES.filter((g) => g.slug !== 'speed-typo').length,
-            playable: PLAYABLE_HERE,
-            tools: toolsData.length,
-            downloads: Math.floor(totalDownloads / 1000),
-          })}
+          left={
+            <a href={`#cahier-${first.slug}`} className="u-link">
+              {t('cahier.next')} : 02 — {first.title} ↓
+            </a>
+          }
           right={new Date().getFullYear()}
+          className="pb-24"
         />
       </div>
     </section>

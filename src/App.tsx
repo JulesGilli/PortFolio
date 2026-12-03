@@ -6,6 +6,8 @@ import { Cahier } from './components/Cahier';
 import { GameIndex } from './components/GameIndex';
 import { Tools } from './components/Tools';
 import { Contact } from './components/Contact';
+import { Faq } from './components/Faq';
+import { Dock } from './components/Dock';
 import { Dossier } from './components/Dossier';
 import { PlayerProvider } from './components/ui/Player';
 import { AchievementsProvider } from './components/ui/Achievements';
@@ -64,8 +66,10 @@ export function App() {
           ))}
           <GameIndex onOpenDossier={openDossier} />
           <Tools />
+          <Faq />
         </main>
         <Contact />
+        <Dock />
         {game && <Dossier game={game} onClose={closeDossier} onOpen={(g) => turn(() => open(g))} />}
         <Turn />
       </PlayerProvider>

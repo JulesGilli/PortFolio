@@ -1,9 +1,8 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useRef, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Masthead } from './ui/Masthead';
 import { MetaRow } from './ui/MetaRow';
-import { Figure } from './ui/Figure';
-import { SpecTable, type SpecRow } from './ui/SpecTable';
+import type { SpecRow } from './ui/SpecTable';
 import { usePlayer } from './ui/Player';
 import { useAchievements } from './ui/Achievements';
 import { cahierOf, devlogUrl, shotSrc, type Game, FEATURED } from '../data/games';
@@ -151,8 +150,9 @@ export function Devlogs({ game, className = '' }: { game: Game; className?: stri
 }
 
 /**
- * One cahier: the game printed on its own paper. `abridged` is the home-page chapter,
- * the full version is the dossier.
+ * One cahier on the home page: the game on its own paper, reduced to one idea.
+ * A masthead, one capture, one sentence, one line of facts. Everything else
+ * (text, specs, gallery, devlogs) is one click away in the dossier; the action is in the dock.
  */
 export function Cahier({
   game,
@@ -167,86 +167,66 @@ export function Cahier({
   const ref = useRef<HTMLElement>(null);
   const cahier = cahierOf(game);
   useCahierSection(ref, cahier);
-  const [shot, setShot] = useState(0);
-  const specs = useSpecs(game);
   const captions = t(`games.${game.slug}.captions`, { returnObjects: true, defaultValue: [] }) as string[];
   const next = FEATURED[FEATURED.indexOf(game) + 1];
   const folio = `p. ${String(n).padStart(2, '0')}`;
+  const shot = game.shots[0];
+  const facts = [
+    game.role,
+    game.team && game.team > 1 ? t('quiet.team', { n: game.team }) : null,
+    game.engine,
+    game.year,
+    game.platforms.map((p) => PLATFORM[p]).join(' · '),
+  ].filter(Boolean);
 
   return (
     <section
       id={`cahier-${game.slug}`}
       ref={ref}
       style={cahierStyle(cahier) as CSSProperties}
-      className="min-h-[100svh] border-t border-ink bg-paper pt-12 text-ink md:pt-14"
+      className="flex min-h-[100svh] flex-col border-t border-ink bg-paper pt-12 text-ink md:pt-14"
       aria-labelledby={`mast-${game.slug}`}
     >
-      <div className="page">
-        <MetaRow
-          left={`${t('cahier.label')} ${String(n).padStart(2, '0')} — ${game.title}`}
-          center={[game.genre, game.engine, game.year, game.build ? 'WebGL' : null].filter(Boolean).join(' · ')}
-          right={folio}
-        />
+      <div className="page flex flex-1 flex-col">
+        <MetaRow left={`${t('cahier.label')} ${String(n).padStart(2, '0')} — ${game.title}`} center={game.genre} right={folio} />
 
-        <div className="rule-b py-6 md:py-8" id={`mast-${game.slug}`}>
-          <Masthead lines={[<GameMast key="m" game={game} />]} />
-        </div>
-
-        <div className="grid-12 gap-y-10 py-8 md:py-10">
-          {/* Figure first on mobile, right column on desktop */}
-          <div className="col-span-4 md:order-2 md:col-span-8">
-            <div className="relative">
-              {(game.award || game.status) && (
-                <span className="t-meta absolute -left-3 -top-3 z-10 bg-spot px-3 py-2 text-onspot">
-                  {game.award ? t(`games.${game.slug}.award`, { defaultValue: game.award }) : t('cahier.wip')}
-                </span>
-              )}
-              <Figure
-                slug={game.slug}
-                shot={game.shots[shot]}
-                n={shot + 1}
-                caption={captions[shot]}
-                priority={game.featured === 1}
-              />
-            </div>
-            {game.shots.length > 1 && (
-              <div className="filmstrip mt-5" role="tablist" aria-label={t('cahier.figures')}>
-                {game.shots.map((s, i) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={i === shot}
-                    onClick={() => setShot(i)}
-                    className={`border-b-2 pb-2 ${i === shot ? 'border-spot' : 'border-transparent'}`}
-                  >
-                    <img
-                      src={shotSrc(game.slug, s, 400)}
-                      alt=""
-                      width={160}
-                      height={Math.round((160 * s.h) / s.w)}
-                      loading="lazy"
-                      decoding="async"
-                      className={`h-[68px] w-[120px] border object-cover md:h-[90px] md:w-[160px] ${i === shot ? 'border-ink' : 'border-rule'}`}
-                    />
-                    <span className="t-meta mt-2 block">{String(i + 1).padStart(2, '0')}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            {/* on mobile this column comes first: the list would sit above the text, so it stays in the dossier */}
-            <Devlogs game={game} className="mt-8 hidden md:block" />
+        <div className="flex flex-1 flex-col items-center justify-center pb-24 pt-8 text-center md:pt-10">
+          <div id={`mast-${game.slug}`} style={{ '--mast-size': `calc(${cahier.mast.size} * 0.55)` } as CSSProperties}>
+            <Masthead lines={[<GameMast key="m" game={game} />]} />
           </div>
 
-          <div className="col-span-4 md:order-1 md:col-span-4">
-            <p className="t-deck-sm">{t(`games.${game.slug}.hook`)}</p>
-            <p className="t-body mt-5">{t(`games.${game.slug}.body`)}</p>
-            <SpecTable rows={specs} className="mt-8" />
-            <PlayButtons game={game} className="mt-8" />
-            <button type="button" onClick={() => onOpenDossier(game)} className="t-ui u-link mt-5 block">
-              {t('cahier.dossier')} →
+          <div className="relative mt-8 w-full md:mt-10" style={{ maxWidth: 'min(960px, calc(44svh * 16 / 9))' }}>
+            {(game.award || game.status) && (
+              <span className="t-meta absolute -left-3 -top-3 z-10 bg-spot px-3 py-2 text-onspot">
+                {game.award ? t(`games.${game.slug}.award`, { defaultValue: game.award }) : t('cahier.wip')}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => onOpenDossier(game)}
+              className="block w-full border border-ink bg-ink"
+              style={{ aspectRatio: `${shot.w} / ${shot.h}` }}
+              aria-label={`${t('cahier.dossier')} : ${game.title}`}
+            >
+              <img
+                src={shotSrc(game.slug, shot, 1600)}
+                srcSet={`${shotSrc(game.slug, shot, 800)} 800w, ${shotSrc(game.slug, shot, 1600)} 1600w`}
+                sizes="(min-width: 1024px) 960px, 100vw"
+                width={shot.w}
+                height={shot.h}
+                alt={captions[0] ?? ''}
+                loading={game.featured === 1 ? 'eager' : 'lazy'}
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
             </button>
           </div>
+
+          <p className="t-deck-sm mt-7 max-w-[32ch]">{t(`games.${game.slug}.hook`)}</p>
+          <p className="t-meta ink2 mt-4">{facts.join(' · ')}</p>
+          <button type="button" onClick={() => onOpenDossier(game)} className="t-ui u-link mt-5">
+            {t('cahier.dossier')} →
+          </button>
         </div>
 
         <MetaRow
