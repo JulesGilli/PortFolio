@@ -167,7 +167,7 @@ function Toast({ id, count }: { id: AchievementId | null; count: number }) {
   const { t } = useTranslation();
   const index = id ? ACHIEVEMENTS.findIndex((a) => a.id === id) + 1 : 0;
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-24 right-5 z-[90] md:right-8">
+    <div role="status" aria-live="polite" className="chrome-fade pointer-events-none fixed bottom-24 right-5 z-[90] md:right-8">
       {id && (
         <div key={id} className="toast-in flex w-[calc(100vw-40px)] max-w-[320px] items-stretch border border-ink bg-spot text-onspot">
           <span className="t-mast flex w-16 shrink-0 items-center justify-center border-r border-ink [--mast-size:28px]">{String(index).padStart(2, '0')}</span>

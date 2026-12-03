@@ -407,6 +407,55 @@ img {
   letter-spacing: -0.02em;
 }
 
+/* The chrome (header, dock, toast) takes the inks of the cahier on screen with a short fade.
+   The inks are registered as colours so the browser can interpolate them; the fade is scoped
+   to those few elements, the pages themselves keep their paper. Browsers without @property,
+   and readers who ask for reduced motion, keep the hard cut. */
+@property --paper {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f2efe6;
+}
+@property --ink {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #121212;
+}
+@property --ink2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #4a4842;
+}
+@property --spot {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #c8321f;
+}
+@property --on-spot {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f2efe6;
+}
+@property --rule {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #c9c4b6;
+}
+.chrome-fade {
+  transition:
+    --paper 450ms ease,
+    --ink 450ms ease,
+    --ink2 450ms ease,
+    --spot 450ms ease,
+    --on-spot 450ms ease,
+    --rule 450ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chrome-fade {
+    transition: none;
+  }
+}
+
 /* The dock: a printed label that follows the reader */
 .dock {
   position: fixed;

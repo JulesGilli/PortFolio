@@ -63,7 +63,7 @@ export function Dock() {
   }
 
   return (
-    <nav className="dock" aria-label={t('dock.label')}>
+    <nav className="dock chrome-fade" aria-label={t('dock.label')}>
       {main}
       <a href={`mailto:${EMAIL}`}>{t('dock.write')}</a>
       <a href="https://www.linkedin.com/in/jules-gilli/" target="_blank" rel="noopener noreferrer" className="dock-extra">
