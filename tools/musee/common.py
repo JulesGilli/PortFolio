@@ -95,10 +95,14 @@ def mat(name, color, rough=0.85, emit=None, strength=0.0, checker=None, noise=0.
 SOLIDS = []  # (name, min, max): every box the camera must not walk into
 
 
-def cuboid(name, x0, x1, y0, y1, z0, z1, m, solid=True):
+FACES = {"-z": (0, 3, 2, 1), "+z": (4, 5, 6, 7), "-y": (0, 1, 5, 4), "+x": (1, 2, 6, 5), "+y": (2, 3, 7, 6), "-x": (3, 0, 4, 7)}
+
+
+def cuboid(name, x0, x1, y0, y1, z0, z1, m, solid=True, only=None):
+    """A box. only: the faces to keep (e.g. ('+z',) for a floor), the others are never seen."""
     me = bpy.data.meshes.new(name)
     v = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
-    f = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    f = [FACES[k] for k in (only or FACES)]
     me.from_pydata(v, [], f)
     me.materials.append(m)
     o = bpy.data.objects.new(name, me)
@@ -108,34 +112,45 @@ def cuboid(name, x0, x1, y0, y1, z0, z1, m, solid=True):
     return o
 
 
-def wall_x(name, x, y0, y1, z0, z1, m, holes=(), t=0.15):
-    """A wall in the YZ plane at x, from y0 to y1, with rectangular openings (ya, yb, za, zb)."""
+def _sides(inner, axis):
+    """Faces to keep on a wall: the room side(s) plus the four edges (jambs, lintels)."""
+    other = "y" if axis == "x" else "x"
+    keep = [f"-{other}", f"+{other}", "-z", "+z"]
+    keep += [f"-{axis}", f"+{axis}"] if inner == "both" else [inner]
+    return tuple(keep)
+
+
+def wall_x(name, x, y0, y1, z0, z1, m, holes=(), t=0.15, inner="both"):
+    """A wall in the YZ plane at x, from y0 to y1, with rectangular openings (ya, yb, za, zb).
+    inner: '+x', '-x' or 'both', the side(s) seen from a room."""
+    keep = _sides(inner, "x")
     y = y0
     for ya, yb, za, zb in sorted(holes):
         if ya > y:
-            cuboid(name, x - t / 2, x + t / 2, y, ya, z0, z1, m)
+            cuboid(name, x - t / 2, x + t / 2, y, ya, z0, z1, m, only=keep)
         if za > z0:
-            cuboid(name, x - t / 2, x + t / 2, ya, yb, z0, za, m)
+            cuboid(name, x - t / 2, x + t / 2, ya, yb, z0, za, m, only=keep)
         if zb < z1:
-            cuboid(name, x - t / 2, x + t / 2, ya, yb, zb, z1, m)
+            cuboid(name, x - t / 2, x + t / 2, ya, yb, zb, z1, m, only=keep)
         y = yb
     if y < y1:
-        cuboid(name, x - t / 2, x + t / 2, y, y1, z0, z1, m)
+        cuboid(name, x - t / 2, x + t / 2, y, y1, z0, z1, m, only=keep)
 
 
-def wall_y(name, y, x0, x1, z0, z1, m, holes=(), t=0.15):
+def wall_y(name, y, x0, x1, z0, z1, m, holes=(), t=0.15, inner="both"):
     """A wall in the XZ plane at y, from x0 to x1, with openings (xa, xb, za, zb)."""
+    keep = _sides(inner, "y")
     x = x0
     for xa, xb, za, zb in sorted(holes):
         if xa > x:
-            cuboid(name, x, xa, y - t / 2, y + t / 2, z0, z1, m)
+            cuboid(name, x, xa, y - t / 2, y + t / 2, z0, z1, m, only=keep)
         if za > z0:
-            cuboid(name, xa, xb, y - t / 2, y + t / 2, z0, za, m)
+            cuboid(name, xa, xb, y - t / 2, y + t / 2, z0, za, m, only=keep)
         if zb < z1:
-            cuboid(name, xa, xb, y - t / 2, y + t / 2, zb, z1, m)
+            cuboid(name, xa, xb, y - t / 2, y + t / 2, zb, z1, m, only=keep)
         x = xb
     if x < x1:
-        cuboid(name, x, x1, y - t / 2, y + t / 2, z0, z1, m)
+        cuboid(name, x, x1, y - t / 2, y + t / 2, z0, z1, m, only=keep)
 
 
 # ---------------------------------------------------------------- lights
@@ -213,7 +228,7 @@ def bbox(meshes):
     return mn, mx
 
 
-def place(root, meshes, x, y, z=0.0, rot=0.0, scale=1.0, snap=None, name=""):
+def place(root, meshes, x, y, z=0.0, rot=0.0, scale=1.0, snap=None, name="", gap=0.003):
     """Place by the centre of the footprint, bottom at z. rot in degrees: the props are built
     facing +Y; rot -90 faces +X, 90 faces -X, 180 faces -Y.
     snap: 'x-' / 'x+' / 'y-' / 'y+' pushes that side of the box onto the plane x (or y)."""
@@ -226,13 +241,13 @@ def place(root, meshes, x, y, z=0.0, rot=0.0, scale=1.0, snap=None, name=""):
     if snap:
         mn, mx = bbox(meshes)
         if snap == "x-":
-            root.location.x += x - mn.x
+            root.location.x += x - mn.x + gap
         elif snap == "x+":
-            root.location.x += x - mx.x
+            root.location.x += x - mx.x - gap
         elif snap == "y-":
-            root.location.y += y - mn.y
+            root.location.y += y - mn.y + gap
         elif snap == "y+":
-            root.location.y += y - mx.y
+            root.location.y += y - mx.y - gap
     PROPS.append((name or root.name, meshes))
     return root, meshes
 
@@ -399,9 +414,7 @@ def plan(scene, path, anchors, out, hide=("Ceiling", "Grid", "Header", "Enseigne
         o.hide_render = False
 
 
-def bake_and_export(scene, name, out, glb, size=4096, samples=768):
-    import numpy as np
-
+def bake_and_export(scene, name, out, glb, size=4096, samples=1536):
     lights = [o for o in scene.objects if o.type == "LIGHT"]
     meshes = [o for o in scene.objects if o.type == "MESH"]
     bpy.ops.object.select_all(action="DESELECT")
@@ -441,21 +454,14 @@ def bake_and_export(scene, name, out, glb, size=4096, samples=768):
     bpy.ops.object.bake(type="COMBINED", use_clear=True)
     log("baked")
 
-    # tone map the linear bake into an 8-bit texture (exposure, soft shoulder, sRGB)
-    px = np.empty(size * size * 4, dtype=np.float32)
-    img.pixels.foreach_get(px)
-    px = px.reshape(-1, 4)
-    rgb = px[:, :3] * (2 ** scene.view_settings.exposure)
-    rgb = rgb / (1.0 + rgb * 0.55)
-    rgb = np.where(rgb <= 0.0031308, rgb * 12.92, 1.055 * np.power(np.clip(rgb, 0, None), 1 / 2.4) - 0.055)
-    outpx = np.ones_like(px)
-    outpx[:, :3] = np.clip(rgb, 0, 1)
-    tex = bpy.data.images.new(name + "_Lightmap", size, size, alpha=False)
+    # the linear bake goes through the scene's view transform (AgX, exposure), like a render
+    lm_path = os.path.join(out, name.lower() + "_lightmap.png")
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGB"
+    scene.render.image_settings.color_depth = "8"
+    img.save_render(lm_path, scene=scene)
+    tex = bpy.data.images.load(lm_path)
     tex.colorspace_settings.name = "sRGB"
-    tex.pixels.foreach_set(outpx.ravel())
-    tex.filepath_raw = os.path.join(out, name.lower() + "_lightmap.png")
-    tex.file_format = "PNG"
-    tex.save()
 
     baked = bpy.data.materials.new(name + "_Baked")
     baked.use_nodes = True

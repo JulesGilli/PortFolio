@@ -86,17 +86,17 @@ def screen_on(meshes, kind, inset=0.07, top=0.09, bottom=0.12):
 # ---------------------------------------------------------------- 1. the corridor (Y 0 to 14)
 
 W, H = 2.0, 3.0
-cuboid("Corridor_Floor", -W, W, 0, 14, -0.1, 0, LINO)
-cuboid("Corridor_Ceiling", -W, W, 0, 13.925, H, H + 0.1, CEILING)
+cuboid("Corridor_Floor", -W, W, 0, 14, -0.1, 0, LINO, only=("+z",))
+cuboid("Corridor_Ceiling", -W, W, 0.01, 13.925, H, H + 0.1, CEILING, only=("-z",))
 # above the way in: the museum's door is 3.6 m high, the corridor 3 m
-cuboid("Corridor_Header", -W - 0.2, W + 0.2, 0.0, 0.25, H + 0.1, 4.2, CONCRETE_DARK)
+cuboid("Corridor_Header", -W - 0.2, W + 0.2, 0.01, 0.26, H + 0.1, 4.2, CONCRETE_DARK)
 doors_l = [(3.2, 4.3, 0, 2.15), (9.0, 10.1, 0, 2.15)]
 doors_r = [(5.6, 6.7, 0, 2.15), (11.2, 12.3, 0, 2.15)]
-wall_x("Corridor_WallL", -W - 0.075, 0, 13.925, 0, H, CONCRETE, holes=doors_l)
-wall_x("Corridor_WallR", W + 0.075, 0, 13.925, 0, H, CONCRETE, holes=doors_r)
+wall_x("Corridor_WallL", -W - 0.075, 0.01, 13.925, 0, H, CONCRETE, holes=doors_l, inner="+x")
+wall_x("Corridor_WallR", W + 0.075, 0.01, 13.925, 0, H, CONCRETE, holes=doors_r, inner="-x")
 # a darker band at the bottom, 1 cm proud of the wall, cut around the doorways
 for side, x0, x1, holes in ((-1, -W, -W + 0.01, doors_l), (1, W - 0.01, W, doors_r)):
-    y = 0.0
+    y = 0.01
     for ya, yb, *_ in holes + [(13.925, 13.925)]:
         if ya > y:
             cuboid("Corridor_Band", x0, x1, y, ya, 0, 1.0, CONCRETE_DARK, solid=False)
@@ -132,11 +132,11 @@ cuboid("BlackRectangle", 0.62, 1.32, 12.4, 12.42, 0.0, 1.95, BLACK)
 # ---------------------------------------------------------------- 2. the studio (Y 14 to 32)
 
 SX, SH = 7.0, 6.0
-cuboid("Studio_Floor", -SX, SX, 14, 32, -0.1, 0, STUDIO_FLOOR)
-cuboid("Studio_Ceiling", -SX, SX, 14, 32, SH, SH + 0.1, CEILING)
-wall_y("Studio_Front", 14.0, -SX, SX, 0, SH, CONCRETE_DARK, holes=[(-W, W, 0, H)])
-wall_x("Studio_WallL", -SX - 0.2, 14.075, 31.925, 0, SH, DRAPE, t=0.4)  # the curtain, behind the label
-wall_x("Studio_WallR", SX + 0.075, 14.075, 31.925, 0, SH, CONCRETE_DARK)
+cuboid("Studio_Floor", -SX, SX, 14, 32, -0.1, 0, STUDIO_FLOOR, only=("+z",))
+cuboid("Studio_Ceiling", -SX, SX, 14, 32, SH, SH + 0.1, CEILING, only=("-z",))
+wall_y("Studio_Front", 14.0, -SX, SX, 0, SH, CONCRETE_DARK, holes=[(-W, W, 0, H)], inner="+y")
+wall_x("Studio_WallL", -SX - 0.2, 14.075, 31.925, 0, SH, DRAPE, t=0.4, inner="+x")  # the curtain, behind the label
+wall_x("Studio_WallR", SX + 0.075, 14.075, 31.925, 0, SH, CONCRETE_DARK, inner="-x")
 wall_y("Studio_Back", 32.0, -SX, SX, 0, SH, CONCRETE_DARK, holes=[(-4.0, 4.0, 0, 3.2)])
 for y in (17.0, 21.0, 25.0, 29.0):
     cuboid("Grid_Y", -SX, SX, y - 0.06, y + 0.06, 5.3, 5.42, GRID, solid=False)
@@ -166,21 +166,24 @@ put("Prop_PiedC", -3.9, 31.0, rot=30)
 # Canal Est, over the control-room window
 put("Prop_EnseigneCanalEst", 0, 31.92, z=3.5, rot=180, snap="y+")
 # light: warm key, cool fill and back light on the desk; a soft wash backstage
-spot("Key", (1.6, 21.6, 4.8), (3.9, 26.2, 1.1), 900, "#FFE3B5", angle=42)
-spot("Fill", (6.6, 22.0, 4.6), (3.9, 26.2, 1.1), 380, "#D9E6FF", angle=50)
-spot("Back", (3.9, 30.6, 5.1), (3.9, 27.2, 1.6), 520, "#9FC0FF", angle=45)
-area("Backstage", (-5.0, 23.0, 5.25), (3, 12), 150, "#AFC0B4")
-area("StudioAmbient", (0, 23, 5.25), (10, 14), 120, "#9FB0A4")
+# (the stand lamps emit from just in front of their lens, not from inside the housing)
+spot("StandL", (1.87, 25.26, 1.98), (3.9, 26.6, 1.2), 1300, "#FFD9A8", angle=38, radius=0.15)
+spot("StandR", (6.06, 24.70, 1.99), (3.9, 26.6, 1.2), 800, "#E4ECFF", angle=44, radius=0.15)
+spot("GridL", (2.6, 24.0, 4.45), (3.6, 26.4, 0.9), 1400, "#FFE3B5", angle=36, radius=0.12)
+spot("GridR", (5.2, 24.0, 4.45), (4.2, 26.4, 0.9), 1000, "#FFEBD0", angle=36, radius=0.12)
+spot("GridBack", (3.9, 29.8, 4.45), (3.9, 27.3, 1.4), 1200, "#A9C6FF", angle=40, radius=0.12)
+area("Backstage", (-5.0, 23.0, 5.25), (3, 12), 90, "#AFC0B4")
+area("StudioAmbient", (0, 23, 5.25), (10, 14), 60, "#9FB0A4")
 point("Tally", (2.3, 21.0, 1.75), 3, "#FF4433")
 
 # ---------------------------------------------------------------- 3. the control room (Y 32 to 48)
 
 RX, RH = 4.0, 3.2
-cuboid("Regie_Floor", -RX, RX, 32, 48, -0.1, 0, CARPET)
-cuboid("Regie_Ceiling", -RX, RX, 32.075, 48, RH, RH + 0.1, CEILING)
-wall_x("Regie_WallL", -RX - 0.075, 32.075, 47.825, 0, RH, CONCRETE)
-wall_x("Regie_WallR", RX + 0.075, 32.075, 47.825, 0, RH, CONCRETE)
-wall_y("Regie_Back", 47.9, -RX - 0.15, RX + 0.15, 0, RH, CONCRETE_DARK, holes=[(-2.0, 2.0, 0, RH)])
+cuboid("Regie_Floor", -RX, RX, 32, 47.99, -0.1, 0, CARPET, only=("+z",))
+cuboid("Regie_Ceiling", -RX, RX, 32.075, 47.825, RH, RH + 0.1, CEILING, only=("-z",))
+wall_x("Regie_WallL", -RX - 0.075, 32.075, 47.825, 0, RH, CONCRETE, inner="+x")
+wall_x("Regie_WallR", RX + 0.075, 32.075, 47.825, 0, RH, CONCRETE, inner="-x")
+wall_y("Regie_Back", 47.9, -RX - 0.15, RX + 0.15, 0, RH, CONCRETE_DARK, holes=[(-2.0, 2.0, 0, RH)], inner="-y")
 
 put("Prop_RegieConsole", 2.3, 35.0)
 put("Prop_FauteuilBureau", 1.8, 36.15, rot=180)
@@ -218,7 +221,7 @@ cuboid("Rec", -RX + 0.005, -RX + 0.025, 37.0, 37.08, 2.4, 2.48, REC_RED, solid=F
 
 # ---------------------------------------------------------------- go
 
-setup_cycles(scene, exposure=1.6)
+setup_cycles(scene, exposure=1.3)
 scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.002, 0.003, 0.002, 1)
 path = walk(SLUG, "feel")
 log("built", len([o for o in scene.objects if o.type == "MESH"]), "meshes")
