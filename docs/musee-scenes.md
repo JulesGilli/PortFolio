@@ -54,8 +54,9 @@ En coordonnées Blender (X, Y, hauteur) :
 
 Compose ta scène pour ces points de vue : ce que la caméra ne voit jamais n'a pas besoin d'exister.
 
-Si tu veux un autre chemin, ajoute des **empties** nommés `cam_1` à `cam_6` (positions) et `aim_1` à `aim_6`
-(où elle regarde). Le site les lira à la place du tableau.
+Le tableau ci-dessus est le chemin par défaut. Chaque monde peut avoir le sien, avec ses points d'accroche :
+ils sont dans `src/musee/paths.json`, que lisent à la fois le site et les scripts Blender. Les scripts
+vérifient aussi qu'aucun objet n'est sur le passage de la caméra (« clearance » dans le journal).
 
 ## Les textes qui flottent dans le monde
 

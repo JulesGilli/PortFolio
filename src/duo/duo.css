@@ -316,25 +316,47 @@ body {
 
 /* ---------- menu ---------- */
 .d-menu-item {
-  transition: transform 500ms var(--d-out);
+  transition:
+    transform 500ms var(--d-out),
+    filter 300ms ease,
+    opacity 300ms ease;
+}
+/* the anchor under the pointer stays sharp, the others go out of focus */
+.d-menu-nav:hover .d-menu-item:not(:hover),
+.d-menu-nav:has(.d-menu-item:focus-visible) .d-menu-item:not(:focus-visible) {
+  filter: blur(6px);
+  opacity: 0.5;
 }
 .d-menu-item:hover,
 .d-menu-item:focus-visible {
   transform: translateX(-14px);
 }
-.d-menu-in {
-  animation: d-menu 700ms var(--d-ease) both;
+/* the menu drops from the top, and goes back up */
+.d-drop {
+  animation: d-drop 650ms var(--d-ease) both;
 }
-@keyframes d-menu {
+.d-lift {
+  animation: d-lift 480ms var(--d-ease) both;
+}
+@keyframes d-drop {
   from {
-    clip-path: inset(0 0 0 100%);
+    transform: translateY(-100%);
   }
   to {
-    clip-path: inset(0 0 0 0);
+    transform: none;
+  }
+}
+@keyframes d-lift {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(-100%);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .d-menu-in {
+  .d-drop,
+  .d-lift {
     animation: none;
   }
   .d-menu-item {

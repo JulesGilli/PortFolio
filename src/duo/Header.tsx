@@ -5,15 +5,20 @@ import { LanguageSelector } from '../components/ui/LanguageSelector';
 import { TrophyButton, useAchievements } from '../components/ui/Achievements';
 import { useScrollLock } from '../lib/useScrollLock';
 import { useDialogFocus } from '../lib/useDialogFocus';
-import { bySlug, shotSrc, type Slug } from '../data/games';
+const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+const BASE = import.meta.env.BASE_URL;
+const EMAIL = 'jules.gilli@live.fr';
 
-const ROMAN = ['I', 'II', 'III', 'IV'];
-const MENU: { key: 'games' | 'tools' | 'about' | 'contact'; href: string; shot: [Slug, number] }[] = [
-  { key: 'games', href: '#games', shot: ['hello-garden', 0] },
-  { key: 'tools', href: '#tools', shot: ['eco', 1] },
-  { key: 'about', href: '#about', shot: ['color-gap', 0] },
-  { key: 'contact', href: '#contact', shot: ['hors-antenne', 0] },
+/** Each anchor, and the picture of its subject shown beside the list while it is hovered. */
+const MENU: { key: 'musee' | 'games' | 'tools' | 'about' | 'contact'; href: string; img?: string; fit?: 'contain' }[] = [
+  { key: 'musee', href: '#musee', img: 'images/menu/musee.webp' },
+  { key: 'games', href: '#games', img: 'videos/hero/feel.webp' },
+  { key: 'tools', href: '#tools', img: 'images/menu/outils.webp', fit: 'contain' },
+  { key: 'about', href: '#about', img: 'images/menu/apropos.webp', fit: 'contain' },
+  { key: 'contact', href: '#contact' },
 ];
+
+const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** France's time, with day or night lit: the studio clock, for a one-person studio. */
 function Clock() {
@@ -49,7 +54,17 @@ function Clock() {
 
 export function Header() {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  // the menu drops from the top, and goes back up before it is removed
+  const [state, setState] = useState<'closed' | 'open' | 'closing'>('closed');
+  const open = state !== 'closed';
+  const setOpen = (v: boolean) => {
+    if (v) setState('open');
+    else if (reduced()) setState('closed');
+    else {
+      setState('closing');
+      window.setTimeout(() => setState('closed'), 480);
+    }
+  };
   const [hover, setHover] = useState(0);
   const { unlock } = useAchievements();
   const clicks = useRef(0);
@@ -64,9 +79,7 @@ export function Header() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const [slug, n] = MENU[hover].shot;
-  const g = bySlug(slug);
-  const shot = g?.shots[n] ?? g?.shots[0];
+  const item = MENU[hover];
 
   return (
     <>
@@ -103,14 +116,32 @@ export function Header() {
       </header>
 
       {open && (
-        <div ref={menu} id="d-menu" role="dialog" aria-modal="true" aria-label={t('duo.menu')} tabIndex={-1} className="fixed inset-0 z-[60] flex outline-none">
-          <div className="relative hidden w-1/2 overflow-hidden bg-[#121212] md:block">
-            {g && shot && (
-              <img key={`${slug}-${n}`} src={shotSrc(g.slug, shot, 1600)} alt="" className="d-focus absolute inset-0 h-full w-full object-cover" />
+        <div
+          ref={menu}
+          id="d-menu"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('duo.menu')}
+          tabIndex={-1}
+          className={`fixed inset-0 z-[60] flex outline-none ${state === 'closing' ? 'd-lift' : 'd-drop'}`}
+        >
+          <div className="relative hidden w-1/2 overflow-hidden bg-[#121212] md:block" aria-hidden>
+            {item.img ? (
+              <img
+                key={item.key}
+                src={`${BASE}${item.img}`}
+                alt=""
+                className={`d-focus absolute inset-0 h-full w-full ${item.fit === 'contain' ? 'object-contain p-[8%]' : 'object-cover'}`}
+              />
+            ) : (
+              <div key={item.key} className="d-focus absolute inset-0 flex flex-col items-center justify-center gap-4 px-8 text-center text-[#f2efe6]">
+                <p className="d-small max-w-[30ch]">{t('contact.subtitle')}</p>
+                <p className="d-display text-[clamp(32px,4.4vw,72px)] leading-none text-[var(--d-red)]">{EMAIL}</p>
+              </div>
             )}
             <span className="d-display absolute left-4 top-4 text-[24px] text-[#f2efe6]">Jules Gilli</span>
           </div>
-          <div className="d-menu-in flex w-full flex-col bg-[var(--d-red)] text-[#121212] md:w-1/2">
+          <div className="flex w-full flex-col bg-[var(--d-red)] text-[#121212] md:w-1/2">
             <div className="d-pad flex h-14 items-start justify-between gap-6 pt-4 md:h-auto md:pt-4">
               <Mark className="h-9 w-9 shrink-0" />
               <p className="d-label hidden max-w-[34ch] md:block">{t('duo.menuLead')}</p>
@@ -118,7 +149,7 @@ export function Header() {
                 {t('duo.close')} ✕
               </button>
             </div>
-            <nav aria-label={t('nav.label')} className="d-pad flex flex-1 flex-col justify-center gap-1 md:gap-2">
+            <nav aria-label={t('nav.label')} className="d-menu-nav d-pad flex flex-1 flex-col justify-center gap-1 md:gap-1.5">
               {MENU.map((m, i) => (
                 <a
                   key={m.key}
@@ -128,8 +159,8 @@ export function Header() {
                   onFocus={() => setHover(i)}
                   className="d-menu-item flex items-baseline justify-between"
                 >
-                  <span className="d-display text-[44px] md:text-[clamp(48px,6.4vw,104px)]">{ROMAN[i]}</span>
-                  <span className="d-display text-[64px] md:text-[clamp(64px,8.4vw,150px)]">{t(`duo.menuItems.${m.key}`)}</span>
+                  <span className="d-display text-[36px] md:text-[clamp(40px,4.8vw,84px)]">[{ROMAN[i]}]</span>
+                  <span className="d-display text-[54px] md:text-[clamp(56px,7vw,124px)]">{t(`duo.menuItems.${m.key}`)}</span>
                 </a>
               ))}
             </nav>

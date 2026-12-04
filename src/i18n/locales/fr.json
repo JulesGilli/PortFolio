@@ -433,6 +433,7 @@
     "night": "Nuit",
     "menuLead": "Jules Gilli, développeur de jeux sous Unity, en C#. Des jeux qui se jouent dans la page, et des outils pour l'éditeur.",
     "menuItems": {
+      "musee": "Musée",
       "games": "Jeux",
       "tools": "Outils",
       "about": "À propos",

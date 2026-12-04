@@ -432,6 +432,7 @@
     "night": "Night",
     "menuLead": "Jules Gilli, game developer, Unity and C#. Games that play in the page, and tools for the editor.",
     "menuItems": {
+      "musee": "Museum",
       "games": "Games",
       "tools": "Tools",
       "about": "About",

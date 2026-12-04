@@ -1,4 +1,5 @@
 import type { Slug } from '../data/games';
+import paths from './paths.json';
 
 /**
  * The visit, as numbers only (no three.js here, so the page can use it before the 3D loads).
@@ -29,21 +30,25 @@ const HALL: Key[] = [
   { p: [0, 1.7, 3.5], a: [0, 1.7, -10] },
 ];
 
-/** One world, in its own coordinates (z = 0 is the door you came in by). */
-const WORLD: Key[] = [
-  { p: [0, 1.7, -3.5], a: [0, 2.2, -15] }, // the title ahead
-  { p: [-1.2, 2.0, -9], a: [1.5, 1.8, -22] }, // under it, turning to the label
-  { p: [0.6, 1.7, -17], a: [3.4, 1.6, -24] }, // the label (cartel) on the right
-  { p: [-0.5, 1.8, -26], a: [-3.2, 2.2, -34] }, // the line on the left
-  { p: [0, 1.8, -36], a: [0, 1.8, -48] },
-  { p: [0, 1.7, -44.5], a: [0, 1.7, -56] }, // just before the next door
-];
+/**
+ * Each world's walk and text anchors live in paths.json, in Blender coordinates
+ * [x, distance from the door, height], shared with the Blender scripts that build the scenes.
+ */
+type BV3 = [number, number, number];
+interface WorldPath {
+  keys: [BV3, BV3][];
+  panels: { title: BV3; cartel: BV3; line: BV3 };
+}
+const PATHS = paths as unknown as Record<string, WorldPath>;
+const pathOf = (slug: Slug): WorldPath => PATHS[slug] ?? PATHS.default;
+/** Blender [x, forward, up] in world i -> three.js [x, up, -forward] in the museum. */
+const toThree = ([x, f, h]: BV3, i: number): V3 => [x, h, -f - i * L];
 
 export const KEYS: Key[] = [...HALL];
-MUSEUM.forEach((_, i) => {
-  const z0 = -i * L;
+MUSEUM.forEach((slug, i) => {
   const last = i === MUSEUM.length - 1;
-  (last ? WORLD.slice(0, 5) : WORLD).forEach((k) => KEYS.push({ p: [k.p[0], k.p[1], k.p[2] + z0], a: [k.a[0], k.a[1], k.a[2] + z0] }));
+  const keys = pathOf(slug).keys;
+  (last ? keys.slice(0, 5) : keys).forEach(([p, a]) => KEYS.push({ p: toThree(p, i), a: toThree(a, i) }));
 });
 
 /** Length of the walk (the polyline through the keys; the curve is a little longer). */
@@ -75,11 +80,11 @@ export interface Panel {
 export const PANELS: Panel[] = [
   { kind: 'hall', zone: 0, at: [0, 5.7, 0.3], width: 8, near: 3 },
   ...MUSEUM.flatMap((slug, i): Panel[] => {
-    const z0 = -i * L;
+    const at = pathOf(slug).panels;
     return [
-      { kind: 'title', zone: i + 1, slug, at: [0, 3.3, z0 - 15], width: 7.5, near: 4 },
-      { kind: 'cartel', zone: i + 1, slug, at: [3.4, 1.7, z0 - 23], width: 1.7, near: 1.2 },
-      { kind: 'line', zone: i + 1, slug, at: [-3.2, 2.3, z0 - 33], width: 4.4, near: 2 },
+      { kind: 'title', zone: i + 1, slug, at: toThree(at.title, i), width: 7.5, near: 4 },
+      { kind: 'cartel', zone: i + 1, slug, at: toThree(at.cartel, i), width: 1.7, near: 1.2 },
+      { kind: 'line', zone: i + 1, slug, at: toThree(at.line, i), width: 4.4, near: 2 },
     ];
   }),
 ];
