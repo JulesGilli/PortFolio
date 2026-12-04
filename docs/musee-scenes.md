@@ -16,25 +16,29 @@ blender -b -P tools/musee/hors_antenne.py -- bake C:/Work/_Musee/hors-antenne pu
 
 `preview` sauve aussi la scène (`hors-antenne.blend`) pour la retoucher à la main dans Blender.
 
-### Ou capturé dans le jeu lui-même (Gaussian splatting)
+### Capturés dans les jeux eux-mêmes (Gaussian splatting)
 
-Feel n'est plus une scène Blender : c'est un splat appris sur ~1400 vues prises **dans le jeu** le long du
-chemin de la visite, avec son ciel en panorama derrière. C'est ce qui ressemble vraiment au jeu.
+Les trois mondes sont des splats appris sur ~1450 vues prises **dans le jeu** le long du chemin de la visite,
+avec le ciel du jeu en panorama derrière. Les copies des projets sont dans `C:\Work\_Musee` (jamais les dépôts).
 
-1. `python tools/musee/splat_views.py feel <x> <z> <cap> <heure> C:/Work/_Musee/feel-splat3/views.txt`
-   (le chemin de `paths.json` posé dans le monde du jeu, à une origine et un cap).
-2. Le mode `-splat` de la copie du jeu (`C:\Work\_Musee\FeelSplat`, `CaptureMode.Splat.cs`) : images RGBA
-   (ciel transparent), poses, points de départ pris sur les surfaces du jeu, et le ciel au-delà de 250 m.
-3. `python tools/musee/splat_poses.py <dossier>` puis Brush (40 000 pas).
-4. `splat-transform --sog-version 2` (la version 3 est mal lue par Spark : flou et aiguilles) →
-   `public/musee/feel.sog` ; le ciel : `blender -b -P tools/musee/splat_sky.py -- <dossier ciel> public/musee/feel-sky.jpg`.
+1. `python tools/musee/splat_views.py <slug> <x> <z> <cap> <heure> <dossier>/views.txt` : le chemin de
+   `paths.json` posé dans le monde du jeu.
+2. La capture : Feel par sa build (`-splat`, `CaptureMode.Splat.cs`) ; Hors Antenne et Color GAP par l'éditeur
+   (`MuseeCapture.cs`, `-executeMethod … -splat`), Hors Antenne avec la lumière de son trailer (`-trailer`),
+   Color GAP dans une scène composée pour le musée (`-compose`). Images RGBA (ciel transparent), poses, points
+   de départ pris sur les surfaces du jeu, ciel en 26 vues.
+3. `python tools/musee/splat_poses.py <dossier>`, puis Brush (40 000 pas).
+4. `splat-transform` : `--decimate-adaptive 1200000` vers un .ply, puis `--sog-version 2` (la version 3 est mal
+   lue par Spark : flou et aiguilles) → `public/musee/<slug>.sog` (~16 Mo) ; le ciel :
+   `blender -b -P tools/musee/splat_sky.py -- <dossier> public/musee/<slug>-sky.jpg [lo hi]`.
 
-Un monde à ciel ouvert (`outdoor: true` dans `AMBIENCE`) sort par un cadre en croix posé dans le paysage :
-le monde suivant ne se voit qu'à travers.
+Un monde à ciel ouvert (`outdoor: true` dans `AMBIENCE`) sort par un cadre en croix posé dans le paysage ; dans
+chaque porte, une vitre montre le ciel du monde suivant, qui n'est dessiné qu'à travers. Un monde en pente
+indique sa montée (`rise` dans `paths.json`) : les suivants sont posés plus haut.
 
 ## Un fichier par monde
 
-- `public/musee/hors-antenne.glb`, `public/musee/feel.sog` (+ `feel-sky.jpg`), `public/musee/color-gap.glb`
+- `public/musee/hors-antenne.sog`, `feel.sog`, `color-gap.sog`, chacun avec son `-sky.jpg`
 - Le nom est le slug du jeu (voir `src/data/games.ts`). L'ordre de visite est dans `MUSEUM`, dans `src/musee/plan.ts`.
 
 ## Échelle et orientation (dans Blender)

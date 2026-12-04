@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
-import { DOORS, KEYS, L, MUSEUM, SCENES, zoneOf, type V3 } from './plan';
+import { BASE, DOORS, KEYS, L, MUSEUM, SCENES, zoneOf, type V3 } from './plan';
 import { AMBIENCE, HALL_AMBIENCE, PORTAL_STENCIL, buildDoor, buildHall, buildPortal, buildWorld, paintGlass, throughPortal, type Ambience } from './worlds';
 import { cahierOf, bySlug } from '../data/games';
 
@@ -55,7 +55,7 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
   scene.add(hall.group);
   const worlds = MUSEUM.map((slug, i) => {
     const w = buildWorld(slug, i === MUSEUM.length - 1);
-    w.group.position.z = -i * L;
+    w.group.position.set(0, BASE[i], -i * L);
     scene.add(w.group);
     return w;
   });
@@ -67,26 +67,29 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
   let disposed = false;
   // worlds whose scene just arrived: a portal's stencil is set on them again
   const fresh = new Set<number>();
-  // a world captured from the game itself: a Gaussian splat (its sky is a panorama, AMBIENCE.skyMap). All
-  // splats go through one renderer, whose stencil test follows the visit (see the frame loop).
-  let sparkMat: THREE.ShaderMaterial | null = null;
-  const splats = new Set<number>();
+  // a world captured from the game itself: a Gaussian splat (its sky is a panorama, AMBIENCE.skyMap). Each splat
+  // world has its own Spark renderer on its own layer, drawn in a pass of its own after the rest of the scene: the
+  // world one stands in around the pane ahead, the next one only inside it (the frame loop sets the stencil test).
+  const splatPasses = new Map<number, THREE.ShaderMaterial>();
+  const layerOf = (i: number) => 1 + i;
   async function loadSplat(i: number, url: string) {
     const { SparkRenderer, SplatMesh } = await import('@sparkjsdev/spark');
     if (disposed) return;
-    if (!sparkMat) {
-      const s = new SparkRenderer({ renderer });
-      s.material.stencilWrite = true;
-      s.material.stencilRef = PORTAL_STENCIL;
-      s.material.stencilZPass = THREE.KeepStencilOp;
-      sparkMat = s.material;
-      scene.add(s);
-    }
     const mesh = new SplatMesh({ url: `${base}${url}` });
     await mesh.initialized;
     if (disposed) return;
+    const spark = new SparkRenderer({ renderer });
+    spark.material.stencilWrite = true;
+    spark.material.stencilRef = PORTAL_STENCIL;
+    spark.material.stencilZPass = THREE.KeepStencilOp;
+    spark.layers.set(layerOf(i));
+    mesh.traverse((o) => o.layers.set(layerOf(i)));
+    scene.add(spark);
+    // the placeholder goes, except what lives over the captured world (Color GAP's colours)
     const w = worlds[i];
+    const keep = new Set(w.overSplat ? (w.sky ?? []) : []);
     [...w.group.children].forEach((child) => {
+      if (keep.has(child)) return;
       w.group.remove(child);
       child.traverse((o) => {
         const m = o as THREE.Mesh;
@@ -94,18 +97,22 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
       });
     });
     w.group.add(mesh);
-    worlds[i] = { group: w.group };
-    splats.add(i);
+    worlds[i] = { group: w.group, update: w.overSplat ? w.skyUpdate : undefined };
+    splatPasses.set(i, spark.material);
     fresh.add(i);
   }
 
+  // the splats are heavy (tens of MB together): one after the other, in the order of the visit
+  let splatQueue: Promise<void> = Promise.resolve();
   MUSEUM.forEach((slug, i) => {
     const url = SCENES[slug];
     if (!url) return;
     if (/\.(ply|spz|sog|splat|ksplat)$/i.test(url)) {
-      loadSplat(i, url).catch(() => {
-        /* keep the placeholder */
-      });
+      splatQueue = splatQueue.then(() =>
+        loadSplat(i, url).catch(() => {
+          /* keep the placeholder */
+        }),
+      );
       return;
     }
     gltf.load(
@@ -150,7 +157,7 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
       : portal
         ? buildPortal(before.spot)
         : buildDoor(before.spot, before.ink, { w: 13, h: 12 });
-    d.group.position.z = z;
+    d.group.position.set(0, BASE[i], z);
     paintGlass(d, (AMBIENCE[MUSEUM[i]] ?? HALL_AMBIENCE).bg, null);
     scene.add(d.group);
     return { ...d, portal, through: false };
@@ -312,12 +319,24 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
       if (w.group.visible) w.update?.(time);
     });
     fresh.clear();
-    // the splats: the world one stands in is drawn around the pane ahead, the one beyond only inside it
-    if (sparkMat) {
-      const func = splats.has(z - 1) ? THREE.NotEqualStencilFunc : THREE.EqualStencilFunc;
-      if (sparkMat.stencilFunc !== func) sparkMat.stencilFunc = func;
-    }
+    camera.layers.set(0);
     renderer.render(scene, camera);
+    // the splats, world by world, over what is drawn (its depth and the panes' stencil kept): the world one stands
+    // in around the pane ahead, the one beyond it only inside
+    if (splatPasses.size) {
+      const sky = scene.background;
+      scene.background = null;
+      renderer.autoClear = false;
+      splatPasses.forEach((material, i) => {
+        if (!worlds[i].group.visible) return;
+        material.stencilFunc = i === z - 1 ? THREE.NotEqualStencilFunc : THREE.EqualStencilFunc;
+        camera.layers.set(layerOf(i));
+        renderer.render(scene, camera);
+      });
+      camera.layers.set(0);
+      renderer.autoClear = true;
+      scene.background = sky;
+    }
     placePanels(z);
     raf = visible ? requestAnimationFrame(frame) : 0;
   }

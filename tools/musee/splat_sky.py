@@ -17,7 +17,11 @@ import sys
 import bpy
 import numpy as np
 
-root, out = sys.argv[sys.argv.index("--") + 1 :][:2]
+args = sys.argv[sys.argv.index("--") + 1 :]
+root, out = args[:2]
+# where the ground as the views saw it stops filling the holes: fully up to LO degrees, fading out at HI.
+# An open landscape climbs to its hills (6 16); a place with buildings close by keeps under the horizon (-3 0).
+FADE_LO, FADE_HI = (float(args[2]), float(args[3])) if len(args) >= 4 else (6.0, 16.0)
 o = json.load(open(os.path.join(root, "origin.json")))
 h = math.radians(o["heading"])
 right_w = np.array([math.cos(h), 0.0, math.sin(h)])
@@ -48,6 +52,9 @@ def inv_rotate(q, d):
 # overlap, so the seams (the sun's halo differs with the framing) melt into each other
 acc = np.zeros((H, W, 3), dtype=np.float64)
 wsum = np.zeros((H, W), dtype=np.float64)
+# the same with the near world in, for the ground under the horizon (see below)
+acc_all = np.zeros((H, W, 3), dtype=np.float64)
+wsum_all = np.zeros((H, W), dtype=np.float64)
 for line in open(os.path.join(root, "sky", "poses.txt"), encoding="utf-8"):
     p = line.split()
     name, q = p[0], [float(x) for x in p[4:8]]
@@ -72,8 +79,12 @@ for line in open(os.path.join(root, "sky", "poses.txt"), encoding="utf-8"):
     wgt = np.where(seen, (edge ** 4 + 1e-12) * px[row, col, 3], 0.0)
     acc += px[row, col, :3] * wgt[..., None]
     wsum += wgt
+    w_all = np.where(seen, edge ** 4 + 1e-12, 0.0)
+    acc_all += px[row, col, :3] * w_all[..., None]
+    wsum_all += w_all
     print("view", name, int(seen.sum()), "pixels", flush=True)
 img = acc / np.maximum(wsum, 1e-9)[..., None]
+img_all = acc_all / np.maximum(wsum_all, 1e-9)[..., None]
 
 # the holes (the near world everywhere it was seen). The sky changes with height, not along a row: a hole
 # takes the sky on either side of it in its own row (round the horizon), and only the rows with nothing
@@ -84,6 +95,17 @@ for _ in range(4):
     valid = valid & np.roll(valid, 1, axis=1) & np.roll(valid, -1, axis=1)
     valid[1:] &= valid[:-1].copy()
     valid[:-1] &= valid[1:].copy()
+# under the horizon the holes are ground: they take the ground as the views saw it (a little out of place, seen
+# from here, but only where the splat leaves a gap, far away). Above it, near things would show twice: the sky.
+# (and a little above it, fading out between 6 and 16 degrees: the ground climbs toward far hills, the tops of
+# far trees thin into the sky instead of ending on a straight line)
+ang = (np.arange(H) + 0.5) / H * 180.0 - 90.0
+keep = np.clip((FADE_HI - ang) / max(FADE_HI - FADE_LO, 1e-3), 0.0, 1.0)[:, None]
+hole = ~valid & (wsum_all > 1e-9)
+below = hole & (keep > 0.999)
+fade = hole & (keep > 0.0) & ~below
+img = np.where(below[..., None], img_all, img)
+valid = valid | below
 xs = np.arange(W, dtype=np.float64)
 has = valid.any(axis=1)
 for r in np.nonzero(has)[0]:
@@ -101,6 +123,7 @@ if len(rows_ok) and len(rows_ok) < H:
         pad = np.concatenate([line[-k:], line, line[:k]], axis=0)
         cs = np.concatenate([np.zeros((1, 3)), np.cumsum(pad, axis=0)], axis=0)
         img[r] = (cs[2 * k + 1 :][:W] - cs[:W]) / (2 * k + 1)
+img = np.where(fade[..., None], keep[..., None] * img_all + (1.0 - keep[..., None]) * img, img)
 img = img.astype(np.float32)
 print("holes filled:", int((~valid).sum()), "pixels", flush=True)
 

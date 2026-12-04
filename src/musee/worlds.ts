@@ -14,6 +14,8 @@ export interface Built {
   /** live parts that stay over the baked scene once it loads (a night sky), and what moves them */
   sky?: THREE.Object3D[];
   skyUpdate?: (time: number) => void;
+  /** the live parts stay over a world captured as a splat too (Color GAP's colours; not a placeholder's night sky) */
+  overSplat?: boolean;
 }
 
 /** Light and air of a zone (the hall, then each world). */
@@ -36,9 +38,9 @@ export const HALL_AMBIENCE: Ambience = { bg: '#F2EFE6', sky: '#ffffff', ground: 
 export const AMBIENCE: Record<string, Ambience> = {
   'hello-garden': { bg: '#EAF2D7', sky: '#ffffff', ground: '#C5D2AC', hemi: 2.2, sun: 1.4, near: 8, far: 62 },
   eco: { bg: '#0B1020', sky: '#5CC8FF', ground: '#0B1020', hemi: 0.8, sun: 0.25, near: 4, far: 42 },
-  'hors-antenne': { bg: '#070908', sky: '#93A096', ground: '#1A201C', hemi: 1.1, sun: 0, near: 14, far: 80 },
+  'hors-antenne': { bg: '#0C111C', skyMap: 'musee/hors-antenne-sky.jpg', sky: '#93A096', ground: '#1A201C', hemi: 1.1, sun: 0, near: 14, far: 80, outdoor: true },
   feel: { bg: '#3A3C7E', skyMap: 'musee/feel-sky.jpg', sky: '#FFD9A8', ground: '#8A6A4A', hemi: 1.6, sun: 0.9, near: 120, far: 600, outdoor: true },
-  'color-gap': { bg: '#F4F1EA', sky: '#ffffff', ground: '#C9C4B6', hemi: 2.4, sun: 1.2, near: 30, far: 120 },
+  'color-gap': { bg: '#8CC8EC', skyMap: 'musee/color-gap-sky.jpg', sky: '#ffffff', ground: '#C9C4B6', hemi: 2.4, sun: 1.2, near: 30, far: 120, outdoor: true },
 };
 
 /* ---------- small helpers ---------- */
@@ -554,9 +556,6 @@ function colorGap(): Built {
   // Blender [x, depth, height] -> this world's three.js [x, height, -depth]
   const live: THREE.Object3D[] = data.platforms.map(([x, y, z, c]) => box(2.2, 0.3, 1.4, sets[c % 3], x, z + 0.15, -y));
   data.arches.forEach((y, i) => live.push(box(4.8, 0.25, 0.62, bands[i % 3], 0, 4.9, -y)));
-  const [hx, hy, hz] = data.platforms[0];
-  const hero = box(0.45, 0.45, 0.45, mat('#15150F'), hx, hz + 0.53, -hy);
-  live.push(hero);
   group.add(...live);
 
   const turn = (t: number) => {
@@ -567,9 +566,8 @@ function colorGap(): Built {
       m.depthWrite = m.opacity > 0.5;
     });
     bands.forEach((m, i) => m.color.set(i === on ? COLORS[i] : '#F6F4EE'));
-    hero.position.y = hz + 0.53 + Math.abs(Math.sin(t * 2.2)) * 0.6;
   };
-  return { group, update: turn, sky: live, skyUpdate: turn };
+  return { group, update: turn, sky: live, skyUpdate: turn, overSplat: true };
 }
 
 const BUILDERS: Partial<Record<Slug, (last: boolean) => Built>> = {

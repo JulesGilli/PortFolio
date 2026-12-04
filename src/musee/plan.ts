@@ -9,12 +9,17 @@ import paths from './paths.json';
 
 export const MUSEUM: Slug[] = ['hors-antenne', 'feel', 'color-gap'];
 
-/** The real scenes, baked in Blender (tools/musee/). A world without one keeps its placeholder. */
+/**
+ * The real scenes: Gaussian splats captured in the games themselves (tools/musee/splat_*.py, docs/musee-scenes.md).
+ * A world without one keeps its placeholder; a .glb (baked in Blender) works too.
+ */
 export const SCENES: Partial<Record<Slug, string>> = {
-  'hors-antenne': 'musee/hors-antenne.glb',
-  // captured from the game itself (tools/musee/splat_*.py): the camp's beach at sunset
+  // the night parking of Canal Est, in the light of the trailer, up to the memorial at the sealed door
+  'hors-antenne': 'musee/hors-antenne.sog',
+  // from the camp's beach toward the island's heart, the mountain and its rings ahead
   feel: 'musee/feel.sog',
-  'color-gap': 'musee/color-gap.glb',
+  // the game's white setting, composed for the walk; the site makes one colour live at a time
+  'color-gap': 'musee/color-gap.sog',
 };
 export const L = 48;
 export const DOORS = MUSEUM.map((_, i) => -i * L);
@@ -41,11 +46,17 @@ type BV3 = [number, number, number];
 interface WorldPath {
   keys: [BV3, BV3][];
   panels: { title: BV3; cartel: BV3; line: BV3 };
+  /** how much higher the ground is at the way out than at the door (a world captured on a slope) */
+  rise?: number;
 }
 const PATHS = paths as unknown as Record<string, WorldPath>;
 const pathOf = (slug: Slug): WorldPath => PATHS[slug] ?? PATHS.default;
+
+/** The height of each world's door, and so of its floor: the rises of the worlds before it, added up. */
+export const BASE = MUSEUM.map((_, i) => MUSEUM.slice(0, i).reduce((h, slug) => h + (pathOf(slug).rise ?? 0), 0));
+
 /** Blender [x, forward, up] in world i -> three.js [x, up, -forward] in the museum. */
-const toThree = ([x, f, h]: BV3, i: number): V3 => [x, h, -f - i * L];
+const toThree = ([x, f, h]: BV3, i: number): V3 => [x, h + BASE[i], -f - i * L];
 
 export const KEYS: Key[] = [...HALL];
 MUSEUM.forEach((slug, i) => {
