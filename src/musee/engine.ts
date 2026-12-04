@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { DOORS, KEYS, L, MUSEUM, zoneOf, type V3 } from './plan';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { DOORS, KEYS, L, MUSEUM, SCENES, zoneOf, type V3 } from './plan';
 import { AMBIENCE, HALL_AMBIENCE, buildDoor, buildHall, buildWorld, type Ambience } from './worlds';
 import { cahierOf, bySlug } from '../data/games';
 
@@ -53,6 +55,42 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
     w.group.position.z = -i * L;
     scene.add(w.group);
     return w;
+  });
+
+  // the real scenes replace their placeholder once loaded: light is baked, so they are drawn unlit
+  const base = import.meta.env.BASE_URL;
+  const draco = new DRACOLoader().setDecoderPath(`${base}draco/`);
+  const gltf = new GLTFLoader().setDRACOLoader(draco);
+  let disposed = false;
+  MUSEUM.forEach((slug, i) => {
+    const url = SCENES[slug];
+    if (!url) return;
+    gltf.load(
+      `${base}${url}`,
+      (res) => {
+        if (disposed) return;
+        res.scene.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const old = mesh.material as THREE.MeshStandardMaterial;
+          mesh.material = new THREE.MeshBasicMaterial({ map: old.map ?? null, color: old.map ? 0xffffff : old.color });
+          old.dispose();
+        });
+        const w = worlds[i];
+        w.group.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (mesh.isMesh) mesh.geometry.dispose();
+        });
+        scene.remove(w.group);
+        res.scene.position.z = -i * L;
+        scene.add(res.scene);
+        worlds[i] = { group: res.scene };
+      },
+      undefined,
+      () => {
+        /* keep the placeholder */
+      },
+    );
   });
   const doors = DOORS.map((z, i) => {
     const before = i === 0 ? null : cahierOf(bySlug(MUSEUM[i - 1]));
@@ -225,6 +263,8 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
       shown = target;
     },
     dispose() {
+      disposed = true;
+      draco.dispose();
       visible = false;
       cancelAnimationFrame(raf);
       ro.disconnect();

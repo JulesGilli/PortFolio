@@ -4,6 +4,18 @@ Le parcours 3D de l'accueil (`src/musee/`) tourne aujourd'hui avec des scènes p
 construites en code dans `src/musee/worlds.ts`. Ce document dit comment faire les vraies scènes
 dans Blender pour qu'elles se branchent sans retouche.
 
+## Comment les mondes sont fabriqués
+
+Chaque monde est construit par un script Blender dans `tools/musee/` (Hors Antenne :
+`tools/musee/hors_antenne.py`), à partir des modèles du jeu, puis la lumière est cuite dans une seule texture :
+
+```
+blender -b -P tools/musee/hors_antenne.py -- preview C:/Work/_Musee/hors-antenne
+blender -b -P tools/musee/hors_antenne.py -- bake C:/Work/_Musee/hors-antenne public/musee/hors-antenne.glb
+```
+
+`preview` sauve aussi la scène (`hors-antenne.blend`) pour la retoucher à la main dans Blender.
+
 ## Un fichier par monde
 
 - `public/musee/hors-antenne.glb`, `public/musee/feel.glb`, `public/musee/color-gap.glb`

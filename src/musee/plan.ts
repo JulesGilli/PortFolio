@@ -7,6 +7,11 @@ import type { Slug } from '../data/games';
  */
 
 export const MUSEUM: Slug[] = ['hors-antenne', 'feel', 'color-gap'];
+
+/** The real scenes, baked in Blender (tools/musee/). A world without one keeps its placeholder. */
+export const SCENES: Partial<Record<Slug, string>> = {
+  'hors-antenne': 'musee/hors-antenne.glb',
+};
 export const L = 48;
 export const DOORS = MUSEUM.map((_, i) => -i * L);
 
