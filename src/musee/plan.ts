@@ -3,7 +3,7 @@ import type { Slug } from '../data/games';
 /**
  * The visit, as numbers only (no three.js here, so the page can use it before the 3D loads).
  * The museum runs along -Z. Door i stands at z = -i * L and opens onto world i.
- * Each world is L metres deep; the camera follows key points, and stops at some of them.
+ * The camera glides along key points at a steady pace; the scroll is the only engine.
  */
 
 export const MUSEUM: Slug[] = ['hello-garden', 'eco', 'hors-antenne'];
@@ -26,92 +26,55 @@ const HALL: Key[] = [
 
 /** One world, in its own coordinates (z = 0 is the door you came in by). */
 const WORLD: Key[] = [
-  { p: [0, 1.7, -3.5], a: [0, 1.7, -14] },
-  { p: [-1.5, 2.4, -9], a: [1, 1.4, -20] }, // stop: the title
-  { p: [2.5, 2.8, -18], a: [-1, 1.2, -27] }, // stop: the label (cartel)
-  { p: [-2, 2.2, -28], a: [1, 1.6, -38] }, // stop: play
-  { p: [0, 1.8, -38], a: [0, 1.8, -48] },
+  { p: [0, 1.7, -3.5], a: [0, 2.2, -15] }, // the title ahead
+  { p: [-1.2, 2.0, -9], a: [1.5, 1.8, -22] }, // under it, turning to the label
+  { p: [0.6, 1.7, -17], a: [3.4, 1.6, -24] }, // the label (cartel) on the right
+  { p: [-0.5, 1.8, -26], a: [-3.2, 2.2, -34] }, // the line on the left
+  { p: [0, 1.8, -36], a: [0, 1.8, -48] },
   { p: [0, 1.7, -44.5], a: [0, 1.7, -56] }, // just before the next door
 ];
 
-export type StopKind = 'hall' | 'title' | 'info' | 'play';
-export interface Stop {
-  kind: StopKind;
-  slug?: Slug;
-  world: number; // -1 for the hall
-  key: number;
-}
-
 export const KEYS: Key[] = [...HALL];
-export const STOPS: Stop[] = [{ kind: 'hall', world: -1, key: 0 }];
-
-MUSEUM.forEach((slug, i) => {
+MUSEUM.forEach((_, i) => {
   const z0 = -i * L;
-  const base = KEYS.length;
   const last = i === MUSEUM.length - 1;
   (last ? WORLD.slice(0, 5) : WORLD).forEach((k) => KEYS.push({ p: [k.p[0], k.p[1], k.p[2] + z0], a: [k.a[0], k.a[1], k.a[2] + z0] }));
-  STOPS.push({ kind: 'title', slug, world: i, key: base + 1 }, { kind: 'info', slug, world: i, key: base + 2 }, { kind: 'play', slug, world: i, key: base + 3 });
 });
 
-const N = KEYS.length - 1;
-/** Curve parameter (0..1) of each stop. */
-export const STOP_T = STOPS.map((s) => s.key / N);
+/** Length of the walk (the polyline through the keys; the curve is a little longer). */
+export const PATH_LENGTH = KEYS.slice(1).reduce((s, k, i) => {
+  const [x, y, z] = KEYS[i].p;
+  return s + Math.hypot(k.p[0] - x, k.p[1] - y, k.p[2] - z);
+}, 0);
 
-/**
- * Scroll budget: the camera rests at each stop (DWELL) and travels between them (TRAVEL per key).
- * The visitor reads while it rests, and moves while it travels.
- */
-const DWELL = 1;
-const TRAVEL = 0.45;
+/** Scroll per metre walked: the higher, the slower the visit. */
+export const SVH_PER_METRE = 8.5;
 
-interface Seg {
-  p0: number;
-  p1: number;
-  t0: number;
-  t1: number;
-  stop: number; // index of the stop for a rest, -1 for a travel
+/** 0 = the hall, i + 1 = world i. */
+export function zoneOf(z: number): number {
+  return z > 0 ? 0 : Math.min(MUSEUM.length, Math.floor(-z / L) + 1);
 }
 
-const SEGS: Seg[] = (() => {
-  const raw: Omit<Seg, 'p0' | 'p1'>[] = [];
-  let prev = 0;
-  STOPS.forEach((s, j) => {
-    if (s.key > prev) raw.push({ t0: prev / N, t1: s.key / N, stop: -1 });
-    raw.push({ t0: s.key / N, t1: s.key / N, stop: j });
-    prev = s.key;
-  });
-  if (prev < N) raw.push({ t0: prev / N, t1: 1, stop: -1 });
-  const w = raw.map((r) => (r.stop >= 0 ? DWELL : (r.t1 - r.t0) * N * TRAVEL));
-  const total = w.reduce((a, b) => a + b, 0);
-  let acc = 0;
-  return raw.map((r, i) => {
-    const p0 = acc / total;
-    acc += w[i];
-    return { ...r, p0, p1: acc / total };
-  });
-})();
-
-/** Total scroll weight: about one screen of scroll per unit. */
-export const WEIGHT = SEGS.length ? SEGS.reduce((s, g) => s + (g.stop >= 0 ? DWELL : (g.t1 - g.t0) * N * TRAVEL), 0) : 1;
-
-const smooth = (x: number) => x * x * (3 - 2 * x);
-
-/**
- * Where the visit is for a scroll progress p (0..1):
- * t: camera curve parameter; stop: the stop whose text shows (-1: none, mid-travel);
- * near: the closest stop (used to cut between stops when motion is reduced).
- */
-export function locate(p: number): { t: number; stop: number; near: number } {
-  const i = Math.max(
-    0,
-    SEGS.findIndex((s) => p <= s.p1),
-  );
-  const s = SEGS[i] ?? SEGS[SEGS.length - 1];
-  if (s.stop >= 0) return { t: s.t0, stop: s.stop, near: s.stop };
-  const f = s.p1 > s.p0 ? (p - s.p0) / (s.p1 - s.p0) : 1;
-  const prev = SEGS[i - 1]?.stop ?? -1;
-  const next = SEGS[i + 1]?.stop ?? -1;
-  const stop = f < 0.12 ? prev : f > 0.88 ? next : -1;
-  const near = f < 0.5 && prev >= 0 ? prev : next >= 0 ? next : prev;
-  return { t: s.t0 + (s.t1 - s.t0) * smooth(f), stop, near: Math.max(0, near) };
+/** Text that floats in the worlds: anchored at a point, `width` metres wide. */
+export type PanelKind = 'hall' | 'title' | 'cartel' | 'line';
+export interface Panel {
+  kind: PanelKind;
+  zone: number;
+  slug?: Slug;
+  at: V3;
+  width: number;
+  /** distance (m) under which it has faded out: big words leave early, the label stays close */
+  near: number;
 }
+
+export const PANELS: Panel[] = [
+  { kind: 'hall', zone: 0, at: [0, 5.7, 0.3], width: 8, near: 3 },
+  ...MUSEUM.flatMap((slug, i): Panel[] => {
+    const z0 = -i * L;
+    return [
+      { kind: 'title', zone: i + 1, slug, at: [0, 3.3, z0 - 15], width: 7.5, near: 4 },
+      { kind: 'cartel', zone: i + 1, slug, at: [3.4, 1.7, z0 - 23], width: 1.7, near: 1.2 },
+      { kind: 'line', zone: i + 1, slug, at: [-3.2, 2.3, z0 - 33], width: 4.4, near: 2 },
+    ];
+  }),
+];

@@ -183,7 +183,7 @@ function garden(): Built {
   };
   panel(-4.6, 1.9, -13, 0.5);
   panel(5.2, 2.1, -24, -0.6);
-  panel(-5, 1.9, -33, 0.45);
+  panel(-6.5, 1.9, -41, 0.5);
 
   const bugs = Array.from({ length: 7 }, () => {
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), mat('#1D2B2A'));

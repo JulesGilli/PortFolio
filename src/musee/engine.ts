@@ -1,11 +1,23 @@
 import * as THREE from 'three';
-import { DOORS, KEYS, L, MUSEUM } from './plan';
+import { DOORS, KEYS, L, MUSEUM, zoneOf, type V3 } from './plan';
 import { AMBIENCE, HALL_AMBIENCE, buildDoor, buildHall, buildWorld, type Ambience } from './worlds';
 import { cahierOf, bySlug } from '../data/games';
 
+/** A piece of HTML that floats in the scene, anchored at a point, `width` metres wide. */
+export interface PanelRef {
+  el: HTMLElement;
+  zone: number;
+  at: V3;
+  width: number;
+  near: number;
+}
+
 export interface MuseumHandle {
-  /** curve parameter to move to; snap = jump there at once (reduced motion) */
-  setTarget: (t: number, snap?: boolean) => void;
+  /** scroll progress through the museum, 0..1 */
+  setProgress: (p: number) => void;
+  setPanels: (panels: PanelRef[]) => void;
+  /** skip the glide and stand at the target at once */
+  jump: () => void;
   dispose: () => void;
 }
 
@@ -16,7 +28,7 @@ const smooth = (v: number) => {
 };
 
 /** Throws if WebGL is unavailable: the page then keeps its flat fallback. */
-export function createMuseum(canvas: HTMLCanvasElement, start: number): MuseumHandle {
+export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; still: boolean; onZone: (zone: number) => void }): MuseumHandle {
   const dpr = window.devicePixelRatio || 1;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 2, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(dpr, 1.5));
@@ -50,6 +62,7 @@ export function createMuseum(canvas: HTMLCanvasElement, start: number): MuseumHa
     return d;
   });
 
+  // the walk: positions at a steady speed (arc length), the gaze follows the same parameter
   const pos = new THREE.CatmullRomCurve3(
     KEYS.map((k) => new THREE.Vector3(...k.p)),
     false,
@@ -60,14 +73,15 @@ export function createMuseum(canvas: HTMLCanvasElement, start: number): MuseumHa
     false,
     'centripetal',
   );
+  pos.arcLengthDivisions = 2000;
+  const walk = pos.getLength();
 
-  // zone 0 is the hall, zone i + 1 is world i
   const zones: Ambience[] = [HALL_AMBIENCE, ...MUSEUM.map((s) => AMBIENCE[s] ?? HALL_AMBIENCE)];
   const cA = new THREE.Color();
   const cB = new THREE.Color();
   function ambience(z: number) {
-    let from = zones[0];
-    let to = zones[0];
+    let from: Ambience;
+    let to: Ambience;
     let f = 0;
     const d = DOORS.findIndex((dz) => Math.abs(z - dz) < 2.5);
     if (d >= 0) {
@@ -75,7 +89,7 @@ export function createMuseum(canvas: HTMLCanvasElement, start: number): MuseumHa
       to = zones[d + 1];
       f = smooth((DOORS[d] + 2.5 - z) / 5);
     } else {
-      from = to = zones[z > 0 ? 0 : Math.min(MUSEUM.length, Math.floor(-z / L) + 1)];
+      from = to = zones[zoneOf(z)];
     }
     bg.lerpColors(cA.set(from.bg), cB.set(to.bg), f);
     fog.color.copy(bg);
@@ -87,40 +101,103 @@ export function createMuseum(canvas: HTMLCanvasElement, start: number): MuseumHa
     sun.intensity = THREE.MathUtils.lerp(from.sun, to.sun, f);
   }
 
-  let target = start;
-  let shown = start;
+  // the gaze leans a little toward the mouse (not on touch screens, not with reduced motion)
+  const look = { x: 0, y: 0, tx: 0, ty: 0 };
+  const onPointer = (e: PointerEvent) => {
+    if (e.pointerType !== 'mouse' || opts.still) return;
+    look.tx = (e.clientX / window.innerWidth) * 2 - 1;
+    look.ty = (e.clientY / window.innerHeight) * 2 - 1;
+  };
+  const onLeave = () => {
+    look.tx = look.ty = 0;
+  };
+  window.addEventListener('pointermove', onPointer, { passive: true });
+  document.documentElement.addEventListener('mouseleave', onLeave);
+
+  let panels: PanelRef[] = [];
+  const sizes = new Map<HTMLElement, number>();
+  const anchor = new THREE.Vector3();
+  const inView = new THREE.Vector3();
+  let viewW = 1;
+  let viewH = 1;
+
+  function placePanels(zone: number) {
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    for (const panel of panels) {
+      const el = panel.el;
+      anchor.set(...panel.at);
+      inView.copy(anchor).applyMatrix4(camera.matrixWorldInverse);
+      const depth = -inView.z;
+      let alpha = 0;
+      if (panel.zone === zone && depth > 0.5) {
+        anchor.project(camera);
+        const x = (anchor.x + 1) * 0.5 * viewW;
+        const y = (1 - anchor.y) * 0.5 * viewH;
+        let w = sizes.get(el);
+        if (!w) {
+          w = el.offsetWidth || 1;
+          sizes.set(el, w);
+        }
+        const scale = (panel.width * viewH) / (2 * depth * tan) / w;
+        alpha = smooth((30 - depth) / 7) * smooth((depth - panel.near) / 3) * (Math.abs(anchor.x) < 1.6 ? 1 : 0);
+        if (alpha > 0.001) el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${scale.toFixed(4)}) translate(-50%, -50%)`;
+      }
+      el.style.opacity = alpha.toFixed(3);
+      el.style.visibility = alpha > 0.02 ? 'visible' : 'hidden';
+    }
+  }
+
+  let target = clamp01(opts.start);
+  let shown = target;
   let raf = 0;
   let visible = false;
   let last = performance.now();
+  let zone = -1;
   const p = new THREE.Vector3();
   const a = new THREE.Vector3();
 
   function frame(now: number) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    shown += (target - shown) * (1 - Math.exp(-dt * 4.5));
-    if (Math.abs(target - shown) < 1e-5) shown = target;
-    pos.getPoint(shown, p);
-    aim.getPoint(shown, a);
+    shown = opts.still ? target : shown + (target - shown) * (1 - Math.exp(-dt * 3));
+    if (Math.abs(target - shown) < 1e-6) shown = target;
+    const t = pos.getUtoTmapping(shown, shown * walk);
+    pos.getPoint(t, p);
+    aim.getPoint(t, a);
+    look.x += (look.tx - look.x) * (1 - Math.exp(-dt * 2.5));
+    look.y += (look.ty - look.y) * (1 - Math.exp(-dt * 2.5));
     camera.position.copy(p);
+    camera.position.x += look.x * 0.12;
+    camera.position.y -= look.y * 0.06;
     camera.lookAt(a);
+    camera.rotateY(-look.x * 0.07);
+    camera.rotateX(-look.y * 0.045);
+    camera.updateMatrixWorld();
+
     ambience(p.z);
     doors.forEach((d, i) => d.setOpen(smooth((DOORS[i] + 8 - p.z) / 4.5)));
+    const z = zoneOf(p.z);
+    if (z !== zone) {
+      zone = z;
+      opts.onZone(z);
+    }
     const time = now / 1000;
     worlds.forEach((w) => w.update?.(time));
     renderer.render(scene, camera);
+    placePanels(z);
     raf = visible ? requestAnimationFrame(frame) : 0;
   }
 
   function resize() {
     const box = canvas.parentElement ?? canvas;
-    const w = box.clientWidth;
-    const h = box.clientHeight;
-    if (!w || !h) return;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.fov = camera.aspect < 0.8 ? 70 : 55;
+    viewW = box.clientWidth;
+    viewH = box.clientHeight;
+    if (!viewW || !viewH) return;
+    renderer.setSize(viewW, viewH, false);
+    camera.aspect = viewW / viewH;
+    camera.fov = camera.aspect < 0.8 ? 68 : 55;
     camera.updateProjectionMatrix();
+    sizes.clear();
   }
   resize();
   const ro = new ResizeObserver(resize);
@@ -137,15 +214,23 @@ export function createMuseum(canvas: HTMLCanvasElement, start: number): MuseumHa
   io.observe(canvas);
 
   return {
-    setTarget(t, snap) {
-      target = t;
-      if (snap) shown = t;
+    setProgress(v) {
+      target = clamp01(v);
+    },
+    setPanels(list) {
+      panels = list;
+      sizes.clear();
+    },
+    jump() {
+      shown = target;
     },
     dispose() {
       visible = false;
       cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();
+      window.removeEventListener('pointermove', onPointer);
+      document.documentElement.removeEventListener('mouseleave', onLeave);
       scene.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (mesh.isMesh) {

@@ -27,25 +27,41 @@ Dans ta scène :
 
 ## Le chemin de la caméra
 
-La caméra suit un chemin fixe, avec trois arrêts par monde : le titre, le cartel (les infos), puis « Jouer ».
+La caméra avance en continu, au rythme du scroll, sans s'arrêter ; elle penche un peu vers la souris
+(une dizaine de centimètres et quelques degrés, prévois une petite marge autour du cadre).
 En coordonnées Blender (X, Y, hauteur) :
 
-| Point | Position caméra | Elle regarde vers | Arrêt |
-| --- | --- | --- | --- |
-| 1 | (0, 3,5, 1,7) | (0, 14, 1,7) | |
-| 2 | (-1,5, 9, 2,4) | (1, 20, 1,4) | titre |
-| 3 | (2,5, 18, 2,8) | (-1, 27, 1,2) | cartel |
-| 4 | (-2, 28, 2,2) | (1, 38, 1,6) | jouer |
-| 5 | (0, 38, 1,8) | (0, 48, 1,8) | |
-| 6 | (0, 44,5, 1,7) | (0, 56, 1,7) | juste avant la porte suivante |
+| Point | Position caméra | Elle regarde vers |
+| --- | --- | --- |
+| 1 | (0, 3,5, 1,7) | (0, 15, 2,2) — le titre, droit devant |
+| 2 | (-1,2, 9, 2,0) | (1,5, 22, 1,8) — elle passe sous le titre et tourne vers le cartel |
+| 3 | (0,6, 17, 1,7) | (3,4, 24, 1,6) — le cartel, à droite |
+| 4 | (-0,5, 26, 1,8) | (-3,2, 34, 2,2) — la phrase, à gauche |
+| 5 | (0, 36, 1,8) | (0, 48, 1,8) |
+| 6 | (0, 44,5, 1,7) | (0, 56, 1,7) — juste avant la porte suivante |
 
 Compose ta scène pour ces points de vue : ce que la caméra ne voit jamais n'a pas besoin d'exister.
 
 Si tu veux un autre chemin, ajoute des **empties** nommés `cam_1` à `cam_6` (positions) et `aim_1` à `aim_6`
 (où elle regarde). Le site les lira à la place du tableau.
 
-Le texte s'affiche par-dessus l'image : garde un peu de calme visuel en bas à gauche aux arrêts 3 et 4
-(c'est là que s'affichent le cartel et les boutons) et au centre à l'arrêt 2 (le titre).
+## Les textes qui flottent dans le monde
+
+Ce sont de vrais textes du site (nets, traduits, lisibles par Google), accrochés à un point de la scène.
+Ils grandissent quand on s'approche, puis s'effacent quand on passe à côté :
+
+| Texte | Point d'accroche | Largeur |
+| --- | --- | --- |
+| Le titre du jeu, en très gros | (0, 15, 3,3) | 7,5 m |
+| Le cartel (titre, année, genre, moteur, rôle, prix) | (3,4, 23, 1,7) | 1,7 m |
+| La phrase du jeu (son accroche) | (-3,2, 33, 2,3) | 4,4 m |
+
+Ils s'affichent toujours par-dessus l'image : garde **un fond calme derrière chacun** (pas d'objet sombre
+et chargé juste derrière une phrase sombre, et l'inverse). Pour les déplacer, ajoute des empties
+`info_titre`, `info_cartel` et `info_phrase`.
+
+Les boutons « Jouer » et « Dossier complet » ne sont pas dans la scène : ils restent dans une barre
+en bas de l'écran, pour le monde où l'on se trouve.
 
 ## Lumière et matériaux
 

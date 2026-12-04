@@ -503,8 +503,6 @@
     },
     "world": "Monde {{n}}",
     "cartel": "Cartel",
-    "next": "Monde suivant : {{title}}",
-    "end": "Fin de la visite",
     "skip": "Passer la visite"
   }
 }

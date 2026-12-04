@@ -341,34 +341,42 @@ body {
   letter-spacing: 0;
 }
 
-/* ---------- the museum: text printed over the 3D, one stop at a time ---------- */
-.m-stop {
+/* ---------- the museum: words that float in the worlds ---------- */
+.m-panel {
   position: absolute;
-  inset: 0;
-  pointer-events: none;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
   opacity: 0;
   visibility: hidden;
-  transition:
-    opacity 350ms ease,
-    visibility 0s linear 350ms;
-}
-.m-stop.is-in {
-  opacity: 1;
-  visibility: visible;
-  transition: opacity 500ms ease 80ms;
-}
-.m-stop.is-in a,
-.m-stop.is-in button {
-  pointer-events: auto;
+  pointer-events: none;
 }
 .m-stage {
   transition:
     background-color 700ms ease,
     color 700ms ease;
 }
+/* no WebGL: the panels lie flat, one after another */
+.m-flat .m-stage {
+  position: static;
+  height: auto;
+  overflow: visible;
+  padding: 96px 16px 32px;
+}
+.m-flat .m-panel {
+  position: static;
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  zoom: 0.42;
+  margin: 0 auto 64px;
+  width: max-content;
+  max-width: 230%;
+}
+.m-flat .m-bar {
+  position: static;
+}
 @media (prefers-reduced-motion: reduce) {
-  .m-stop,
-  .m-stop.is-in,
   .m-stage {
     transition: none;
   }
