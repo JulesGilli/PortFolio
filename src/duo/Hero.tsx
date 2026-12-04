@@ -10,12 +10,15 @@ const BASE = import.meta.env.BASE_URL;
 
 /**
  * Behind each word of the cover, the game it describes (same order as duo.hero.words).
- * `video`: a short muted loop under public/videos/hero/ (mp4, 6 to 10 s, under 3 MB).
+ * `video`: a short muted loop under public/videos/hero/ (mp4, about 5 s, ~1 MB), cut from the
+ * game's own trailer; `poster` is its first frame, so the switch never flashes.
  * Until a game has one, its capture stands in, slowly zooming.
  */
-const BEHIND: { slug: Slug; shot: number; video?: string }[] = [
-  { slug: 'hors-antenne', shot: 0 },
-  { slug: 'feel', shot: 0 },
+const BEHIND: { slug: Slug; shot: number; video?: string; poster?: string }[] = [
+  // Trailer 3, 0:22 to 0:27.6: the black rectangle comes down the corridor, then is gone (cropped above the subtitles)
+  { slug: 'hors-antenne', shot: 0, video: 'videos/hero/hors-antenne.mp4', poster: 'videos/hero/hors-antenne.webp' },
+  // the trailer, 0:27.6 to 0:32: sunset from the cliff, slowed to 0.83x
+  { slug: 'feel', shot: 0, video: 'videos/hero/feel.mp4', poster: 'videos/hero/feel.webp' },
   { slug: 'color-gap', shot: 0 },
 ];
 
@@ -37,23 +40,24 @@ function Word({ word }: { word: string }) {
 }
 
 /** The game behind the words: its video if there is one, else its capture. Only the current one plays. */
-function Behind({ game, shot, video, on }: { game: Game; shot: number; video?: string; on: boolean }) {
+function Behind({ game, shot, video, poster: posterFile, on, first }: { game: Game; shot: number; video?: string; poster?: string; on: boolean; first: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   const s = game.shots[shot] ?? game.shots[0];
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
     if (on && !still()) {
+      v.currentTime = 0; // each time its word comes back, the same moment
       v.play().catch(() => {
         /* autoplay refused: the poster stays */
       });
     } else v.pause();
   }, [on]);
-  const poster = s ? shotSrc(game.slug, s, 1600) : undefined;
+  const poster = posterFile ? `${BASE}${posterFile}` : s ? shotSrc(game.slug, s, 1600) : undefined;
   return (
     <div className={`absolute inset-0 transition-opacity duration-1000 ${on ? 'opacity-100' : 'opacity-0'}`} aria-hidden>
       {video ? (
-        <video ref={ref} src={`${BASE}${video}`} poster={poster} muted loop playsInline preload={on ? 'auto' : 'none'} className="h-full w-full object-cover" />
+        <video ref={ref} src={`${BASE}${video}`} poster={poster} muted loop playsInline preload={on || first ? 'auto' : 'metadata'} className="h-full w-full object-cover" />
       ) : (
         poster && <img src={poster} alt="" decoding="async" className={`h-full w-full object-cover ${on ? 'd-zoom' : ''}`} />
       )}
@@ -92,7 +96,7 @@ export function Hero({ onOpen }: { onOpen: (g: Game) => void }) {
     >
       {BEHIND.slice(0, n).map((b, k) => {
         const g = bySlug(b.slug);
-        return g ? <Behind key={b.slug} game={g} shot={b.shot} video={b.video} on={k === i} /> : null;
+        return g ? <Behind key={b.slug} game={g} shot={b.shot} video={b.video} poster={b.poster} on={k === i} first={k === 0} /> : null;
       })}
       {/* a flat veil, so the words read on any frame */}
       <div className="absolute inset-0 bg-[#121212]/45" aria-hidden />
