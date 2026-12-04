@@ -13,6 +13,7 @@ export const MUSEUM: Slug[] = ['hors-antenne', 'feel', 'color-gap'];
 export const SCENES: Partial<Record<Slug, string>> = {
   'hors-antenne': 'musee/hors-antenne.glb',
   feel: 'musee/feel.glb',
+  'color-gap': 'musee/color-gap.glb',
 };
 export const L = 48;
 export const DOORS = MUSEUM.map((_, i) => -i * L);

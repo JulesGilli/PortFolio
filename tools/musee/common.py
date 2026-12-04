@@ -319,13 +319,16 @@ def _catmull(points, steps):
     return out
 
 
-def walk(slug, next_slug="default", steps=40):
+def walk(slug, next_slug="default", steps=40, last=False):
     """The camera positions and gaze points through this world, with its neighbours' keys so the
-    curve bends exactly as it does on the site (the hall before, the next world after)."""
+    curve bends exactly as it does on the site (the hall before, the next world after).
+    last: the museum's last world, whose walk stops at its 5th key (there is no door after it)."""
     keys = (PATHS.get(slug) or PATHS["default"])["keys"]
     nxt = (PATHS.get(next_slug) or PATHS["default"])["keys"]
     before = [(Vector((0, -11, 1.6)), Vector((0, 0, 2.6))), (Vector((0, -3.5, 1.7)), Vector((0, 10, 1.7)))]
     after = [(Vector(p) + Vector((0, L, 0)), Vector(a) + Vector((0, L, 0))) for p, a in nxt[:2]]
+    if last:
+        keys, after = keys[:5], []
     seq = before + [(Vector(p), Vector(a)) for p, a in keys] + after
     pos = _catmull([p for p, _ in seq], steps)
     aim = _catmull([a for _, a in seq], steps)

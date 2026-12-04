@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { L } from './plan';
+import PATHS from './paths.json';
 import type { Slug } from '../data/games';
 
 /**
@@ -33,7 +34,7 @@ export const AMBIENCE: Record<string, Ambience> = {
   eco: { bg: '#0B1020', sky: '#5CC8FF', ground: '#0B1020', hemi: 0.8, sun: 0.25, near: 4, far: 42 },
   'hors-antenne': { bg: '#070908', sky: '#93A096', ground: '#1A201C', hemi: 1.1, sun: 0, near: 14, far: 80 },
   feel: { bg: '#0B1147', sky: '#A9AED2', ground: '#0B1147', hemi: 1.0, sun: 0.35, near: 18, far: 90 },
-  'color-gap': { bg: '#F4F1EA', sky: '#ffffff', ground: '#C9C4B6', hemi: 2.4, sun: 1.2, near: 10, far: 70 },
+  'color-gap': { bg: '#F4F1EA', sky: '#ffffff', ground: '#C9C4B6', hemi: 2.4, sun: 1.2, near: 30, far: 120 },
 };
 
 /* ---------- small helpers ---------- */
@@ -441,36 +442,32 @@ function night(): Built {
 
 function colorGap(): Built {
   const group = new THREE.Group();
-  const r = rng(41);
   group.add(floor(70, L, '#EDEAE2'));
-  for (let z = -2; z > -L; z -= 3) group.add(box(70, 0.01, 0.03, mat('#C9C4B6'), 0, 0.01, z));
 
-  const COLORS = ['#E8B730', '#D2452F', '#2B5FC4'];
+  // the game's own colours (its Jaune, Rouge and Bleu materials); only one exists at a time
+  const COLORS = ['#FFF76B', '#FF7676', '#7879FF'];
   const sets = COLORS.map((c) => new THREE.MeshLambertMaterial({ color: c, transparent: true, opacity: 1 }));
-  for (let i = 0; i < 30; i++) {
-    const side = i % 2 ? 1 : -1;
-    const x = side * (2.6 + r() * 9);
-    const y = 0.5 + r() * 4.5;
-    const z = -3 - i * 1.5;
-    group.add(box(2.2, 0.3, 1.4, sets[i % 3], x, y, z));
-  }
-  // a few white pillars, and the player: a small dark cube
-  for (let i = 0; i < 8; i++) group.add(box(0.8, 9, 0.8, mat('#FFFFFF'), (i % 2 ? 1 : -1) * (14 + r() * 8), 4.5, -4 - r() * (L - 8)));
-  const hero = box(0.45, 0.45, 0.45, mat('#15150F'), 0.9, 0.225, -21);
-  group.add(hero);
+  const bands = COLORS.map((c) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.25 }));
+  const data = (PATHS as unknown as Record<string, { platforms: number[][]; arches: number[] }>)['color-gap'];
+  // Blender [x, depth, height] -> this world's three.js [x, height, -depth]
+  const live: THREE.Object3D[] = data.platforms.map(([x, y, z, c]) => box(2.2, 0.3, 1.4, sets[c % 3], x, z + 0.15, -y));
+  data.arches.forEach((y, i) => live.push(box(4.8, 0.25, 0.62, bands[i % 3], 0, 4.9, -y)));
+  const [hx, hy, hz] = data.platforms[0];
+  const hero = box(0.45, 0.45, 0.45, mat('#15150F'), hx, hz + 0.53, -hy);
+  live.push(hero);
+  group.add(...live);
 
-  return {
-    group,
-    update(t) {
-      const on = Math.floor(t / 2.2) % 3;
-      sets.forEach((m, i) => {
-        const target = i === on ? 1 : 0.08;
-        m.opacity += (target - m.opacity) * 0.08;
-        m.depthWrite = m.opacity > 0.5;
-      });
-      hero.position.y = 0.225 + Math.abs(Math.sin(t * 2.2)) * 0.6;
-    },
+  const turn = (t: number) => {
+    const on = Math.floor(t / 2.2) % 3;
+    sets.forEach((m, i) => {
+      const target = i === on ? 1 : 0.08;
+      m.opacity += (target - m.opacity) * 0.08;
+      m.depthWrite = m.opacity > 0.5;
+    });
+    bands.forEach((m, i) => m.color.set(i === on ? COLORS[i] : '#F6F4EE'));
+    hero.position.y = hz + 0.53 + Math.abs(Math.sin(t * 2.2)) * 0.6;
   };
+  return { group, update: turn, sky: live, skyUpdate: turn };
 }
 
 const BUILDERS: Partial<Record<Slug, (last: boolean) => Built>> = {
