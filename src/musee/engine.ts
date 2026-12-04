@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
-import { BASE, DOORS, KEYS, L, MUSEUM, SCENES, zoneOf, type V3 } from './plan';
+import { BASE, DOORS, KEYS, L, LIGHT_SCENES, MUSEUM, SCENES, zoneOf, type V3 } from './plan';
 import { AMBIENCE, HALL_AMBIENCE, PORTAL_STENCIL, buildDoor, buildHall, buildPortal, buildWorld, paintGlass, throughPortal, type Ambience } from './worlds';
 import { cahierOf, bySlug } from '../data/games';
 
@@ -12,6 +12,8 @@ export interface PanelRef {
   at: V3;
   width: number;
   near: number;
+  /** on a narrow screen, the least share of its width the panel takes (0: scaled with the distance only) */
+  readable?: number;
 }
 
 export interface MuseumHandle {
@@ -34,8 +36,10 @@ const smooth = (v: number) => {
 /** Throws if WebGL is unavailable: the page then keeps its flat fallback. */
 export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; still: boolean; onZone: (zone: number) => void }): MuseumHandle {
   const dpr = window.devicePixelRatio || 1;
+  // a phone, a tablet, a small window: the light worlds, and fewer pixels to fill with splats
+  const light = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 600;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 2, stencil: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(dpr, 1.5));
+  renderer.setPixelRatio(Math.min(dpr, light ? 1.25 : 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
@@ -78,7 +82,8 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
     const mesh = new SplatMesh({ url: `${base}${url}` });
     await mesh.initialized;
     if (disposed) return;
-    const spark = new SparkRenderer({ renderer });
+    // on a phone the splats' faint outer halos are cut a little sooner: less to blend, the same picture
+    const spark = new SparkRenderer({ renderer, ...(light ? { maxStdDev: Math.sqrt(5) } : {}) });
     spark.material.stencilWrite = true;
     spark.material.stencilRef = PORTAL_STENCIL;
     spark.material.stencilZPass = THREE.KeepStencilOp;
@@ -105,7 +110,7 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
   // the splats are heavy (tens of MB together): one after the other, in the order of the visit
   let splatQueue: Promise<void> = Promise.resolve();
   MUSEUM.forEach((slug, i) => {
-    const url = SCENES[slug];
+    const url = (light && LIGHT_SCENES[slug]) || SCENES[slug];
     if (!url) return;
     if (/\.(ply|spz|sog|splat|ksplat)$/i.test(url)) {
       splatQueue = splatQueue.then(() =>
@@ -240,6 +245,13 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
 
   function placePanels(zone: number) {
     const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    // held upright, the view is narrow: the texts shrink with it, so that a title still fits across the screen
+    const narrow = Math.min(1, Math.max(0.45, camera.aspect / 0.95));
+    // on a narrow screen the label and the line would share the same edge: the nearer one is shown, the other
+    // waits until it has gone
+    let nearest = Infinity;
+    let nearestAlpha = 0;
+    const drawn: { el: HTMLElement; alpha: number; depth: number; readable: boolean }[] = [];
     for (const panel of panels) {
       const el = panel.el;
       anchor.set(...panel.at);
@@ -248,19 +260,35 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
       let alpha = 0;
       if (panel.zone === zone && depth > 0.5) {
         anchor.project(camera);
-        const x = (anchor.x + 1) * 0.5 * viewW;
+        let x = (anchor.x + 1) * 0.5 * viewW;
         const y = (1 - anchor.y) * 0.5 * viewH;
         let w = sizes.get(el);
         if (!w) {
           w = el.offsetWidth || 1;
           sizes.set(el, w);
         }
-        const scale = (panel.width * viewH) / (2 * depth * tan) / w;
-        alpha = smooth((30 - depth) / 7) * smooth((depth - panel.near) / 3) * (Math.abs(anchor.x) < 1.6 ? 1 : 0);
+        let scale = (panel.width * narrow * viewH) / (2 * depth * tan) / w;
+        if (narrow < 1 && panel.readable) scale = Math.max(scale, (panel.readable * viewW) / w);
+        // and the ones aside, out of the narrow view, slide along its edge instead of leaving the screen
+        const reach = narrow < 1 ? 2.8 : 1.6;
+        if (narrow < 1) {
+          const half = Math.min((w * scale) / 2, viewW / 2 - 12);
+          x = Math.min(viewW - 12 - half, Math.max(12 + half, x));
+        }
+        alpha = smooth((30 - depth) / 7) * smooth((depth - panel.near) / 3) * (Math.abs(anchor.x) < reach ? 1 : 0);
         if (alpha > 0.001) el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${scale.toFixed(4)}) translate(-50%, -50%)`;
       }
-      el.style.opacity = alpha.toFixed(3);
-      el.style.visibility = alpha > 0.02 ? 'visible' : 'hidden';
+      const readable = narrow < 1 && !!panel.readable;
+      if (readable && alpha > 0.001 && depth < nearest) {
+        nearest = depth;
+        nearestAlpha = alpha;
+      }
+      drawn.push({ el, alpha, depth, readable });
+    }
+    for (const d of drawn) {
+      const alpha = d.readable && d.depth > nearest ? d.alpha * (1 - nearestAlpha) : d.alpha;
+      d.el.style.opacity = alpha.toFixed(3);
+      d.el.style.visibility = alpha > 0.02 ? 'visible' : 'hidden';
     }
   }
 
@@ -273,6 +301,7 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
   let held: THREE.Matrix4 | null = null;
   const p = new THREE.Vector3();
   const a = new THREE.Vector3();
+  const ahead = new THREE.Vector3();
 
   function frame(now: number) {
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -282,6 +311,13 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
     const t = pos.getUtoTmapping(shown, shown * walk);
     pos.getPoint(t, p);
     aim.getPoint(t, a);
+    // held upright (a phone): the view is narrow, so the glances aside come back toward the way ahead, or the
+    // screen holds a lamp post instead of the place
+    if (camera.aspect < 0.8) {
+      pos.getPoint(pos.getUtoTmapping(Math.min(1, shown + 10 / walk), 0), ahead);
+      ahead.y = p.y + (a.y - p.y) * 0.5;
+      a.lerp(ahead, 0.45);
+    }
     look.x += (look.tx - look.x) * (1 - Math.exp(-dt * 2.5));
     look.y += (look.ty - look.y) * (1 - Math.exp(-dt * 2.5));
     if (held) {
@@ -348,7 +384,7 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
     if (!viewW || !viewH) return;
     renderer.setSize(viewW, viewH, false);
     camera.aspect = viewW / viewH;
-    camera.fov = camera.aspect < 0.8 ? 68 : 55;
+    camera.fov = camera.aspect < 0.8 ? 74 : 55;
     camera.updateProjectionMatrix();
     sizes.clear();
   }
@@ -379,7 +415,7 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
     },
     pose(m, fovY) {
       held = m ? new THREE.Matrix4().fromArray(m) : null;
-      camera.fov = fovY ?? (camera.aspect < 0.8 ? 68 : 55);
+      camera.fov = fovY ?? (camera.aspect < 0.8 ? 74 : 55);
       camera.updateProjectionMatrix();
       return { x: camera.position.x, y: camera.position.y, z: camera.position.z };
     },

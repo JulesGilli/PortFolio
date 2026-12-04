@@ -65,7 +65,7 @@ function PanelText({ panel }: { panel: Panel }) {
 
   // the line: the game's hook, said big, on its own in the space
   return (
-    <p className="d-statement w-[900px] text-[64px]" style={{ color: c.ink }}>
+    <p className="d-statement w-[900px] text-[64px] max-sm:w-[560px] max-sm:!text-[50px]" style={{ color: c.ink }}>
       {t(`games.${game.slug}.hook`)}
     </p>
   );
@@ -106,7 +106,15 @@ export function Musee({ onOpen }: { onOpen: (g: Game) => void }) {
             if (dead || !canvas.current) return;
             handle = createMuseum(canvas.current, { start: progress.current, still: reduced(), onZone: setZone });
             handle.setPanels(
-              PANELS.map((p, i) => ({ el: panelEls.current[i] as HTMLElement, zone: p.zone, at: p.at, width: p.width, near: p.near })).filter((p) => p.el),
+              PANELS.map((p, i) => ({
+                el: panelEls.current[i] as HTMLElement,
+                zone: p.zone,
+                at: p.at,
+                width: p.width,
+                near: p.near,
+                // on a phone the label and the line stay readable: at least this share of the screen's width
+                readable: p.kind === 'cartel' ? 0.66 : p.kind === 'line' ? 0.88 : 0,
+              })).filter((p) => p.el),
             );
             engine.current = handle;
             if (import.meta.env.DEV) (window as unknown as { musee: MuseumHandle }).musee = handle;

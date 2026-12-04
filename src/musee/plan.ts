@@ -21,6 +21,13 @@ export const SCENES: Partial<Record<Slug, string>> = {
   // the game's white setting, composed for the walk; the site makes one colour live at a time
   'color-gap': 'musee/color-gap.sog',
 };
+
+/** The same worlds for phones and small screens: a third of the splats (about 5.5 MB each instead of 16). */
+export const LIGHT_SCENES: Partial<Record<Slug, string>> = {
+  'hors-antenne': 'musee/hors-antenne-mobile.sog',
+  feel: 'musee/feel-mobile.sog',
+  'color-gap': 'musee/color-gap-mobile.sog',
+};
 export const L = 48;
 export const DOORS = MUSEUM.map((_, i) => -i * L);
 
