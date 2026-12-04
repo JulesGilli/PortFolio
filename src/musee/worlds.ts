@@ -10,6 +10,9 @@ import type { Slug } from '../data/games';
 export interface Built {
   group: THREE.Group;
   update?: (time: number) => void;
+  /** live parts that stay over the baked scene once it loads (a night sky), and what moves them */
+  sky?: THREE.Object3D[];
+  skyUpdate?: (time: number) => void;
 }
 
 /** Light and air of a zone (the hall, then each world). */
@@ -29,7 +32,7 @@ export const AMBIENCE: Record<string, Ambience> = {
   'hello-garden': { bg: '#EAF2D7', sky: '#ffffff', ground: '#C5D2AC', hemi: 2.2, sun: 1.4, near: 8, far: 62 },
   eco: { bg: '#0B1020', sky: '#5CC8FF', ground: '#0B1020', hemi: 0.8, sun: 0.25, near: 4, far: 42 },
   'hors-antenne': { bg: '#070908', sky: '#93A096', ground: '#1A201C', hemi: 1.1, sun: 0, near: 14, far: 80 },
-  feel: { bg: '#0B1147', sky: '#A9AED2', ground: '#0B1147', hemi: 1.0, sun: 0.35, near: 6, far: 50 },
+  feel: { bg: '#0B1147', sky: '#A9AED2', ground: '#0B1147', hemi: 1.0, sun: 0.35, near: 18, far: 90 },
   'color-gap': { bg: '#F4F1EA', sky: '#ffffff', ground: '#C9C4B6', hemi: 2.4, sun: 1.2, near: 10, far: 70 },
 };
 
@@ -102,10 +105,12 @@ export interface Door extends Built {
   setOpen: (open: number) => void;
 }
 
-export function buildDoor(wall: string, leaf: string): Door {
+/** size: half width and height of the wall around the door. The hall's fills the view; the doors
+ * between worlds are portals standing in the landscape, so an outdoor world keeps its sky. */
+export function buildDoor(wall: string, leaf: string, size: { w: number; h: number } = { w: 70, h: 45 }): Door {
   const group = new THREE.Group();
 
-  const outer = new THREE.Shape([new THREE.Vector2(-70, -1), new THREE.Vector2(70, -1), new THREE.Vector2(70, 45), new THREE.Vector2(-70, 45)]);
+  const outer = new THREE.Shape([new THREE.Vector2(-size.w, -1), new THREE.Vector2(size.w, -1), new THREE.Vector2(size.w, size.h), new THREE.Vector2(-size.w, size.h)]);
   outer.holes.push(new THREE.Path(CROSS.map(toV)));
   const wallMesh = new THREE.Mesh(new THREE.ShapeGeometry(outer), new THREE.MeshLambertMaterial({ color: wall, side: THREE.DoubleSide }));
   group.add(wallMesh);
@@ -410,6 +415,12 @@ function night(): Built {
   const meteor = box(0.05, 0.05, 3, new THREE.MeshBasicMaterial({ color: '#EFE6CF', fog: false }));
   group.add(meteor);
 
+  const shootingStar = (t: number) => {
+    const k = (t % 7) / 7;
+    meteor.visible = k < 0.12;
+    meteor.position.set(20 - k * 160, 34 - k * 60, -L - 10);
+    meteor.lookAt(20 - (k + 0.01) * 160, 34 - (k + 0.01) * 60, -L - 10);
+  };
   return {
     group,
     update(t) {
@@ -419,11 +430,10 @@ function night(): Built {
         p.position.y += Math.sin(t * 0.6 + i) * 0.0015;
         p.rotation.y += 0.002 + (i % 3) * 0.001;
       });
-      const k = (t % 7) / 7;
-      meteor.visible = k < 0.12;
-      meteor.position.set(20 - k * 160, 34 - k * 60, -L - 10);
-      meteor.lookAt(20 - (k + 0.01) * 160, 34 - (k + 0.01) * 60, -L - 10);
+      shootingStar(t);
     },
+    sky: [stars, moon, meteor],
+    skyUpdate: shootingStar,
   };
 }
 

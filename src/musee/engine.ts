@@ -76,15 +76,19 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
           mesh.material = new THREE.MeshBasicMaterial({ map: old.map ?? null, color: old.map ? 0xffffff : old.color });
           old.dispose();
         });
+        // the placeholder goes, except its live sky (stars, moon) which stays over the baked scene
         const w = worlds[i];
-        w.group.traverse((o) => {
-          const mesh = o as THREE.Mesh;
-          if (mesh.isMesh) mesh.geometry.dispose();
+        const keep = new Set(w.sky ?? []);
+        [...w.group.children].forEach((child) => {
+          if (keep.has(child)) return;
+          w.group.remove(child);
+          child.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            if (mesh.isMesh) mesh.geometry.dispose();
+          });
         });
-        scene.remove(w.group);
-        res.scene.position.z = -i * L;
-        scene.add(res.scene);
-        worlds[i] = { group: res.scene };
+        w.group.add(res.scene);
+        worlds[i] = { group: w.group, update: w.skyUpdate };
       },
       undefined,
       () => {
@@ -94,7 +98,7 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
   });
   const doors = DOORS.map((z, i) => {
     const before = i === 0 ? null : cahierOf(bySlug(MUSEUM[i - 1]));
-    const d = before ? buildDoor(before.spot, before.ink) : buildDoor('#C8321F', '#121212');
+    const d = before ? buildDoor(before.spot, before.ink, { w: 13, h: 12 }) : buildDoor('#C8321F', '#121212');
     d.group.position.z = z;
     scene.add(d.group);
     return d;

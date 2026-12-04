@@ -120,6 +120,17 @@ def _sides(inner, axis):
     return tuple(keep)
 
 
+def block(name, centre, size, m, rot=(0.0, 0.0, 0.0), base=False):
+    """A box built around its own centre, then turned and placed (cuboid() boxes turn about the
+    world origin). base=True: centre[2] is the bottom of the box, not its middle."""
+    sx, sy, sz = size
+    z0 = 0.0 if base else -sz / 2
+    o = cuboid(name, -sx / 2, sx / 2, -sy / 2, sy / 2, z0, z0 + sz, m, solid=False)
+    o.location = centre
+    o.rotation_euler = rot
+    return o
+
+
 def wall_x(name, x, y0, y1, z0, z1, m, holes=(), t=0.15, inner="both"):
     """A wall in the YZ plane at x, from y0 to y1, with rectangular openings (ya, yb, za, zb).
     inner: '+x', '-x' or 'both', the side(s) seen from a room."""
@@ -218,6 +229,29 @@ def load(path, only=None, label=None):
         if o.parent is None or o.parent not in objs:
             o.parent = root
     return root, [o for o in objs if o.type == "MESH"]
+
+
+def load_fbx(path, label=None):
+    """Import an FBX (Unity's export of a model) under one empty."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=path)
+    objs = [o for o in bpy.data.objects if o not in before]
+    root = bpy.data.objects.new(label or os.path.basename(path), None)
+    bpy.context.scene.collection.objects.link(root)
+    for o in objs:
+        if o.parent is None:
+            o.parent = root
+    return root, [o for o in objs if o.type == "MESH"]
+
+
+def glow(match, color, strength):
+    """Make every material whose name contains `match` emit light (lanterns, candles, glass)."""
+    for m in bpy.data.materials:
+        if match in m.name and m.use_nodes:
+            b = m.node_tree.nodes.get("Principled BSDF")
+            if b:
+                b.inputs["Emission Color"].default_value = (*lin(color), 1)
+                b.inputs["Emission Strength"].default_value = strength
 
 
 def bbox(meshes):
