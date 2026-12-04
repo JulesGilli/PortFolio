@@ -1,0 +1,342 @@
+/* ============================================================
+   DA "DUO" — prototype branch da/duo.
+   Inspired by duo-studio.co: one huge condensed face, one quiet grotesk,
+   paper / ink / one red, a page that turns dark near the end.
+   Jules's own inks: the paper and the red of TIRAGE 01.
+   ============================================================ */
+
+@property --d-bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f2efe6;
+}
+@property --d-fg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #121212;
+}
+
+:root {
+  --d-bg: #f2efe6;
+  --d-fg: #121212;
+  --d-red: #c8321f;
+  --d-card: #e3dfd4;
+  --d-ease: cubic-bezier(0.76, 0, 0.24, 1);
+  --d-out: cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    --d-bg 700ms ease,
+    --d-fg 700ms ease;
+}
+:root[data-tone='dark'] {
+  --d-bg: #141414;
+  --d-fg: #f2efe6;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
+}
+
+html {
+  background: var(--d-bg);
+}
+body {
+  background: var(--d-bg);
+  color: var(--d-fg);
+  font-family: 'Archivo Variable', Archivo, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 19px;
+  line-height: 1.35;
+}
+::selection {
+  background: var(--d-red);
+  color: #f2efe6;
+}
+
+/* ---------- type ---------- */
+.d-display {
+  font-family: Anton, 'Archivo Variable', 'Arial Narrow', sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  line-height: 0.86;
+  letter-spacing: 0;
+}
+.d-hero {
+  font-size: clamp(72px, 12.4vw, 236px);
+}
+.d-title {
+  font-size: clamp(54px, 7.9vw, 150px);
+  line-height: 0.9;
+}
+.d-giant {
+  font-size: clamp(110px, 24vw, 460px);
+  line-height: 0.8;
+}
+.d-label {
+  font-family: 'Archivo Variable', Archivo, sans-serif;
+  font-stretch: 62%;
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+.d-small {
+  font-size: 15px;
+  line-height: 1.3;
+}
+.d-sub {
+  font-size: clamp(24px, 2.25vw, 40px);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+.d-statement {
+  font-size: clamp(30px, 4.6vw, 76px);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  font-weight: 400;
+}
+.d-mute {
+  opacity: 0.55;
+}
+.d-red {
+  color: var(--d-red);
+}
+.d-square::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 9px;
+  background: var(--d-red);
+  vertical-align: 1px;
+}
+.d-link {
+  color: var(--d-red);
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+  transition: background-size 400ms var(--d-ease);
+}
+.d-link:hover {
+  background-size: 100% 1px;
+}
+
+.d-pad {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+@media (min-width: 768px) {
+  .d-pad {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+/* ---------- reveals: lines and words come up from under a mask ---------- */
+.d-line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.04em;
+  margin-bottom: -0.04em;
+}
+.d-line > span,
+.d-word > span {
+  display: inline-block;
+  transition: transform 1000ms var(--d-out);
+  transition-delay: calc(var(--i, 0) * 70ms);
+}
+.d-word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+.d-word > span {
+  transition-delay: calc(var(--i, 0) * 18ms);
+}
+.js .d-rise:not(.is-in) .d-line > span,
+.js .d-rise:not(.is-in) .d-word > span {
+  transform: translateY(110%);
+}
+
+/* the rotating hero word: each letter comes into focus */
+.d-swap > span {
+  display: inline-block;
+  animation: d-focus 900ms var(--d-out) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+.d-focus {
+  animation: d-focus 700ms var(--d-out) both;
+}
+@keyframes d-focus {
+  from {
+    filter: blur(22px);
+    opacity: 0;
+  }
+  to {
+    filter: blur(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .d-line > span,
+  .d-word > span {
+    transition: none;
+  }
+  .js .d-rise:not(.is-in) .d-line > span,
+  .js .d-rise:not(.is-in) .d-word > span {
+    transform: none;
+  }
+  .d-swap > span,
+  .d-focus {
+    animation: none;
+  }
+}
+
+/* ---------- header: printed in difference, so it reads on paper, ink and captures ---------- */
+.d-header {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 50;
+  color: #fff;
+  mix-blend-mode: difference;
+  pointer-events: none;
+}
+.d-header a,
+.d-header button {
+  pointer-events: auto;
+}
+
+/* ---------- marquees ---------- */
+.d-marquee {
+  display: flex;
+  width: max-content;
+  animation: d-slide var(--d-dur, 70s) linear infinite;
+}
+.d-marquee-wrap:hover .d-marquee {
+  animation-play-state: paused;
+}
+@keyframes d-slide {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .d-marquee {
+    animation: none;
+  }
+}
+
+/* ---------- the reel: the mark opens onto the games that play here ---------- */
+.d-reel-frame {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(100% 0 0 0);
+  transition: clip-path 800ms var(--d-ease);
+}
+.d-reel-frame.is-past,
+.d-reel-frame.is-on {
+  clip-path: inset(0 0 0 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .d-reel-frame {
+    transition: none;
+  }
+}
+
+/* ---------- work cards ---------- */
+.d-card img {
+  transition: transform 900ms var(--d-out);
+}
+.d-card:hover img {
+  transform: scale(1.04);
+}
+.d-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 17px;
+  line-height: 1.1;
+}
+
+/* ---------- index rows ---------- */
+.d-row {
+  transition:
+    color 250ms ease,
+    padding 400ms var(--d-out);
+}
+.d-row:hover,
+.d-row:focus-visible {
+  color: var(--d-red);
+}
+@media (min-width: 768px) {
+  .d-row:hover,
+  .d-row:focus-visible {
+    padding-left: 12px;
+  }
+}
+
+/* ---------- outlined mark that draws itself ---------- */
+.d-draw {
+  transition:
+    opacity 1200ms ease,
+    transform 1400ms var(--d-out);
+}
+.js .d-draw:not(.is-in) {
+  opacity: 0;
+  transform: scale(0.92);
+}
+@media (prefers-reduced-motion: reduce) {
+  .d-draw {
+    transition: none;
+  }
+  .js .d-draw:not(.is-in) {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- menu ---------- */
+.d-menu-item {
+  transition: transform 500ms var(--d-out);
+}
+.d-menu-item:hover,
+.d-menu-item:focus-visible {
+  transform: translateX(-14px);
+}
+.d-menu-in {
+  animation: d-menu 700ms var(--d-ease) both;
+}
+@keyframes d-menu {
+  from {
+    clip-path: inset(0 0 0 100%);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .d-menu-in {
+    animation: none;
+  }
+  .d-menu-item {
+    transition: none;
+  }
+}
+
+/* ---------- the game pages keep their layout, in the new display face ---------- */
+.t-mast {
+  font-family: Anton, 'Archivo Variable', 'Arial Narrow', sans-serif;
+  font-weight: 400;
+  font-stretch: normal;
+  line-height: 0.88;
+  letter-spacing: 0;
+}
+.t-section {
+  font-family: Anton, 'Archivo Variable', sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}

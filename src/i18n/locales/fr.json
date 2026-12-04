@@ -285,7 +285,8 @@
         "Fait à deux avec Enzo Alfred, en peer coding."
       ],
       "duration": "48 h — Global Game Jam 2026",
-      "role": "Co-dev en peer coding — gameplay, shaders, game design"
+      "role": "Co-dev en peer coding — gameplay, shaders, game design",
+      "award": "Coup de cœur du jury — Global Game Jam 2026"
     },
     "mirapyde": {
       "hook": "Fige le temps. Ton clone rejoue tes gestes à l'envers.",
@@ -422,5 +423,73 @@
         "a": "{{tools}} outils d'éditeur publiés sur l'Asset Store, téléchargés plus de {{downloads}} 000 fois. Construits pour mes propres projets, puis partagés."
       }
     ]
+  },
+  "duo": {
+    "games": "Jeux",
+    "contact": "Contact",
+    "menu": "Menu",
+    "close": "Fermer",
+    "day": "Jour",
+    "night": "Nuit",
+    "menuLead": "Jules Gilli, développeur de jeux sous Unity, en C#. Des jeux qui se jouent dans la page, et des outils pour l'éditeur.",
+    "menuItems": {
+      "games": "Jeux",
+      "tools": "Outils",
+      "about": "À propos",
+      "contact": "Contact"
+    },
+    "hero": {
+      "before": [
+        "Je fais",
+        "des jeux"
+      ],
+      "words": [
+        "courts",
+        "nerveux",
+        "poétiques"
+      ],
+      "after": [],
+      "left": "Développeur de jeux\nUnity · C#",
+      "right": "{{games}} jeux, dont {{playable}} jouables\ndirectement dans cette page"
+    },
+    "reel": {
+      "title": [
+        "{{n}} jeux",
+        "jouables ici"
+      ],
+      "lead": "Ils se lancent dans la page, sans rien installer. Clavier recommandé.",
+      "play": "Jouer à {{title}}"
+    },
+    "work": {
+      "label": "Sélection — {{n}} jeux",
+      "open": "voir le jeu",
+      "play": "Jouer ici",
+      "download": "Télécharger",
+      "all": "Tous les jeux"
+    },
+    "about": {
+      "statement": "Mes jeux tournent autour d'une idée mécanique forte : un écho qui rejoue tes gestes huit secondes plus tard, des tourelles qui exécutent le C# que tu écris, un monde qui n'existe qu'une couleur à la fois.",
+      "whatLabel": "Ce que je fais",
+      "what": "Des jeux sous Unity, en C#, de la game jam au projet long. Et des outils d'éditeur quand les jeux en ont besoin.",
+      "whoLabel": "Seul ou en équipe",
+      "who": "Seul sur Hello, Garden, Feel, ECO et Mirapyde. À deux avec Enzo Alfred sur Hors Antenne et Color GAP. Chef de projet d'une équipe de cinq sur Whispers of the Tree.",
+      "write": "M'écrire →"
+    },
+    "tools": {
+      "word": "Outils",
+      "lead": "Des outils pour l'éditeur Unity, quand les jeux en ont besoin.",
+      "meta": "{{n}} outils publiés · {{downloads}}+ téléchargements",
+      "downloads": "téléchargements"
+    },
+    "awards": {
+      "title": "Deux game jams,\ndeux prix.",
+      "noteA": "Premier sur 51 à la Dev&Play Jam 2026 avec Hors Antenne, fait en une semaine avec Enzo Alfred.",
+      "noteB": "Coup de cœur du jury à la Global Game Jam 2026 avec Color GAP, fait avec Enzo Alfred.",
+      "downloads": "{{downloads}}+ téléchargements"
+    },
+    "footer": {
+      "kicker": "jules.gilli@live.fr",
+      "copy": "Copier l'adresse"
+    }
   }
 }

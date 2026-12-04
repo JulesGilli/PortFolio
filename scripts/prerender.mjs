@@ -34,9 +34,9 @@ function setTag(html, attr, value, key = 'content') {
   return html.replace(re, `$1${esc(value)}$2`);
 }
 
-// The two faces visible above the fold: Archivo (UI, mastheads) and Newsreader (body).
+// The two faces visible above the fold: Archivo (text) and Anton (display).
 const assets = readdirSync(join(DIST, 'assets'));
-const preloads = [/^archivo-latin-wdth-normal-.*\.woff2$/, /^newsreader-latin-opsz-normal-.*\.woff2$/]
+const preloads = [/^archivo-latin-wdth-normal-.*\.woff2$/, /^anton-latin-400-normal-.*\.woff2$/]
   .map((re) => assets.find((f) => re.test(f)))
   .filter(Boolean)
   .map((f) => `<link rel="preload" href="/assets/${f}" as="font" type="font/woff2" crossorigin />`);

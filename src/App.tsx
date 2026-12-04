@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Header } from './components/Header';
-import { Cover } from './components/Cover';
-import { Cahier } from './components/Cahier';
-import { GameIndex } from './components/GameIndex';
-import { Tools } from './components/Tools';
-import { Contact } from './components/Contact';
-import { Faq } from './components/Faq';
-import { Dock } from './components/Dock';
+import { Header } from './duo/Header';
+import { Hero } from './duo/Hero';
+import { Reel } from './duo/Reel';
+import { Work } from './duo/Work';
+import { About } from './duo/About';
+import { Tools } from './duo/Tools';
+import { Closing } from './duo/Closing';
 import { Dossier } from './components/Dossier';
 import { PlayerProvider } from './components/ui/Player';
 import { AchievementsProvider } from './components/ui/Achievements';
@@ -60,16 +59,13 @@ export function App() {
         </a>
         <Header />
         <main id="main" tabIndex={-1} className="outline-none">
-          <Cover />
-          {FEATURED.map((g, i) => (
-            <Cahier key={g.slug} game={g} n={i + 2} onOpenDossier={openDossier} />
-          ))}
-          <GameIndex onOpenDossier={openDossier} />
+          <Hero onOpen={openDossier} />
+          <Reel />
+          <Work onOpen={openDossier} />
+          <About />
           <Tools />
-          <Faq />
         </main>
-        <Contact />
-        <Dock />
+        <Closing />
         {game && <Dossier game={game} onClose={closeDossier} onOpen={(g) => turn(() => open(g))} />}
         <Turn />
       </PlayerProvider>

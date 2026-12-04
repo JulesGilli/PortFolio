@@ -422,5 +422,74 @@
         "a": "{{tools}} editor tools published on the Asset Store, downloaded more than {{downloads}},000 times. Built for my own projects, then shared."
       }
     ]
+  },
+  "duo": {
+    "games": "Games",
+    "contact": "Contact",
+    "menu": "Menu",
+    "close": "Close",
+    "day": "Day",
+    "night": "Night",
+    "menuLead": "Jules Gilli, game developer, Unity and C#. Games that play in the page, and tools for the editor.",
+    "menuItems": {
+      "games": "Games",
+      "tools": "Tools",
+      "about": "About",
+      "contact": "Contact"
+    },
+    "hero": {
+      "before": [
+        "I make"
+      ],
+      "words": [
+        "short",
+        "tense",
+        "poetic"
+      ],
+      "after": [
+        "games"
+      ],
+      "left": "Game developer\nUnity · C#",
+      "right": "{{games}} games, {{playable}} of them playable\nright here in this page"
+    },
+    "reel": {
+      "title": [
+        "{{n}} games",
+        "playable here"
+      ],
+      "lead": "They start right in the page, nothing to install. Keyboard recommended.",
+      "play": "Play {{title}}"
+    },
+    "work": {
+      "label": "Selection — {{n}} games",
+      "open": "see the game",
+      "play": "Play here",
+      "download": "Download",
+      "all": "All games"
+    },
+    "about": {
+      "statement": "My games are built around one strong mechanic: an echo replaying your moves eight seconds later, turrets that run the C# you write, a world that only exists one colour at a time.",
+      "whatLabel": "What I make",
+      "what": "Games in Unity and C#, from game jams to long projects. And editor tools when the games need them.",
+      "whoLabel": "Alone or in a team",
+      "who": "Alone on Hello, Garden, Feel, ECO and Mirapyde. With Enzo Alfred on Hors Antenne and Color GAP. Project lead of a team of five on Whispers of the Tree.",
+      "write": "Write to me →"
+    },
+    "tools": {
+      "word": "Tools",
+      "lead": "Tools for the Unity editor, when the games need them.",
+      "meta": "{{n}} tools published · {{downloads}}+ downloads",
+      "downloads": "downloads"
+    },
+    "awards": {
+      "title": "Two game jams,\ntwo prizes.",
+      "noteA": "First out of 51 at the Dev&Play Jam 2026 with Hors Antenne, made in one week with Enzo Alfred.",
+      "noteB": "Jury's favourite at the Global Game Jam 2026 with Color GAP, made with Enzo Alfred.",
+      "downloads": "{{downloads}}+ downloads"
+    },
+    "footer": {
+      "kicker": "jules.gilli@live.fr",
+      "copy": "Copy the address"
+    }
   }
 }
