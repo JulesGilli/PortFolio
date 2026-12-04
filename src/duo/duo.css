@@ -340,3 +340,36 @@ body {
   text-transform: uppercase;
   letter-spacing: 0;
 }
+
+/* ---------- the museum: text printed over the 3D, one stop at a time ---------- */
+.m-stop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 350ms ease,
+    visibility 0s linear 350ms;
+}
+.m-stop.is-in {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 500ms ease 80ms;
+}
+.m-stop.is-in a,
+.m-stop.is-in button {
+  pointer-events: auto;
+}
+.m-stage {
+  transition:
+    background-color 700ms ease,
+    color 700ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-stop,
+  .m-stop.is-in,
+  .m-stage {
+    transition: none;
+  }
+}

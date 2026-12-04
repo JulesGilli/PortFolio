@@ -491,5 +491,20 @@
       "kicker": "jules.gilli@live.fr",
       "copy": "Copier l'adresse"
     }
+  },
+  "musee": {
+    "label": "Le musée — {{n}} mondes",
+    "hall": {
+      "title": [
+        "Trois mondes",
+        "à visiter"
+      ],
+      "hint": "Fais défiler pour entrer"
+    },
+    "world": "Monde {{n}}",
+    "cartel": "Cartel",
+    "next": "Monde suivant : {{title}}",
+    "end": "Fin de la visite",
+    "skip": "Passer la visite"
   }
 }

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Header } from './duo/Header';
 import { Hero } from './duo/Hero';
 import { Reel } from './duo/Reel';
+import { Musee } from './musee/Musee';
 import { Work } from './duo/Work';
 import { About } from './duo/About';
 import { Tools } from './duo/Tools';
@@ -60,6 +61,8 @@ export function App() {
         <Header />
         <main id="main" tabIndex={-1} className="outline-none">
           <Hero onOpen={openDossier} />
+          <Musee onOpen={openDossier} />
+          <div id="apres-musee" />
           <Reel />
           <Work onOpen={openDossier} />
           <About />

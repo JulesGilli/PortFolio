@@ -1,0 +1,342 @@
+import * as THREE from 'three';
+import { L } from './plan';
+import type { Slug } from '../data/games';
+
+/**
+ * Placeholder worlds ("blocs gris"), each in its game's inks, until the real scenes from
+ * Blender arrive. Built from primitives so the visit can be tested end to end now.
+ */
+
+export interface Built {
+  group: THREE.Group;
+  update?: (time: number) => void;
+}
+
+/** Light and air of a zone (the hall, then each world). */
+export interface Ambience {
+  bg: string;
+  sky: string;
+  ground: string;
+  hemi: number;
+  sun: number;
+  near: number;
+  far: number;
+}
+
+export const HALL_AMBIENCE: Ambience = { bg: '#F2EFE6', sky: '#ffffff', ground: '#d8d2c4', hemi: 2.4, sun: 1.0, near: 12, far: 75 };
+
+export const AMBIENCE: Record<string, Ambience> = {
+  'hello-garden': { bg: '#EAF2D7', sky: '#ffffff', ground: '#C5D2AC', hemi: 2.2, sun: 1.4, near: 8, far: 62 },
+  eco: { bg: '#0B1020', sky: '#5CC8FF', ground: '#0B1020', hemi: 0.8, sun: 0.25, near: 4, far: 42 },
+  'hors-antenne': { bg: '#070908', sky: '#93A096', ground: '#1A201C', hemi: 1.1, sun: 0, near: 3, far: 36 },
+};
+
+/* ---------- small helpers ---------- */
+
+const mats = new Map<string, THREE.Material>();
+function mat(color: string, opts: { emissive?: number; opacity?: number } = {}) {
+  const key = `${color}|${opts.emissive ?? 0}|${opts.opacity ?? 1}`;
+  let m = mats.get(key);
+  if (!m) {
+    m = new THREE.MeshLambertMaterial({
+      color,
+      emissive: opts.emissive ? color : '#000000',
+      emissiveIntensity: opts.emissive ?? 0,
+      transparent: opts.opacity !== undefined && opts.opacity < 1,
+      opacity: opts.opacity ?? 1,
+      depthWrite: !(opts.opacity !== undefined && opts.opacity < 1),
+    });
+    mats.set(key, m);
+  }
+  return m;
+}
+
+function box(w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  mesh.position.set(x, y, z);
+  return mesh;
+}
+
+function floor(width: number, depth: number, color: string, z0 = 0) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), mat(color));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(0, 0, z0 - depth / 2);
+  return mesh;
+}
+
+/** Seeded random, so a world looks the same on every visit. */
+function rng(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ---------- the door: Jules's mark, cut out of a wall, in two leaves ---------- */
+
+const S = 0.12; // the mark's 30-unit grid -> a door 3.6 m high
+const toV = ([x, y]: [number, number]) => new THREE.Vector2((x - 15) * S, (30 - y) * S);
+function shape(pts: [number, number][], holes: [number, number][][] = []) {
+  const s = new THREE.Shape(pts.map(toV));
+  holes.forEach((h) => s.holes.push(new THREE.Path(h.map(toV))));
+  return s;
+}
+
+const CROSS: [number, number][] = [
+  [10, 0], [20, 0], [20, 10], [30, 10], [30, 20], [20, 20], [20, 30], [10, 30], [10, 20], [0, 20], [0, 10], [10, 10],
+];
+const LEFT: [number, number][] = [[10, 0], [15, 0], [15, 30], [10, 30], [10, 20], [0, 20], [0, 10], [10, 10]];
+const LEFT_HOLES: [number, number][][] = [
+  [[3, 15], [6.5, 12], [6.5, 18]],
+  [[14.9, 3.2], [12, 6.5], [14.9, 6.5]],
+  [[14.9, 26.8], [12, 23.5], [14.9, 23.5]],
+];
+const mirror = (pts: [number, number][]) => pts.map(([x, y]) => [30 - x, y] as [number, number]).reverse();
+
+export interface Door extends Built {
+  setOpen: (open: number) => void;
+}
+
+export function buildDoor(wall: string, leaf: string): Door {
+  const group = new THREE.Group();
+
+  const outer = new THREE.Shape([new THREE.Vector2(-70, -1), new THREE.Vector2(70, -1), new THREE.Vector2(70, 45), new THREE.Vector2(-70, 45)]);
+  outer.holes.push(new THREE.Path(CROSS.map(toV)));
+  const wallMesh = new THREE.Mesh(new THREE.ShapeGeometry(outer), new THREE.MeshLambertMaterial({ color: wall, side: THREE.DoubleSide }));
+  group.add(wallMesh);
+
+  const leafMat = new THREE.MeshLambertMaterial({ color: leaf });
+  const extrude = { depth: 0.12, bevelEnabled: false };
+  const left = new THREE.Mesh(new THREE.ExtrudeGeometry(shape(LEFT, LEFT_HOLES), extrude), leafMat);
+  const right = new THREE.Mesh(new THREE.ExtrudeGeometry(shape(mirror(LEFT), LEFT_HOLES.map(mirror)), extrude), leafMat);
+  left.position.z = right.position.z = 0.02;
+  group.add(left, right);
+
+  return {
+    group,
+    setOpen(open) {
+      left.position.x = -open * 1.9;
+      right.position.x = open * 1.9;
+    },
+  };
+}
+
+/* ---------- the hall ---------- */
+
+export function buildHall(): Built {
+  const group = new THREE.Group();
+  const f = floor(40, 24, '#E4E0D4', 24);
+  group.add(f);
+  // a red line on the floor, straight to the door
+  group.add(box(0.12, 0.01, 22, mat('#C8321F'), 0, 0.006, 11));
+  return { group };
+}
+
+/* ---------- Hello, Garden: a garden on a path, turrets that run code, bugs marching ---------- */
+
+function garden(): Built {
+  const group = new THREE.Group();
+  const r = rng(7);
+  group.add(floor(46, L, '#C5D2AC'));
+
+  const pathX = (z: number) => Math.sin(z * 0.13) * 1.4;
+  for (let z = -1.5; z > -L + 1; z -= 1.25) group.add(box(1.1, 0.05, 1.1, mat('#F4F8EA'), pathX(z), 0.025, z));
+
+  const greens = ['#7FA36B', '#5E8C5A', '#9DBF7A'];
+  for (let i = 0; i < 46; i++) {
+    const side = r() < 0.5 ? -1 : 1;
+    const x = side * (3.6 + r() * 12);
+    const z = -2 - r() * (L - 4);
+    group.add(box(1.3, 0.45, 1.3, mat('#4B5A52'), x, 0.225, z));
+    const rad = 0.45 + r() * 0.35;
+    const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(rad, 0), mat(greens[i % 3]));
+    bush.position.set(x, 0.45 + rad * 0.75, z);
+    group.add(bush);
+  }
+
+  const heads: THREE.Group[] = [];
+  for (let i = 0; i < 7; i++) {
+    const z = -5 - i * 6;
+    const x = (i % 2 ? 1 : -1) * 2.6;
+    group.add(new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.8, 8), mat('#1D2B2A')).translateX(x).translateY(0.4).translateZ(z));
+    const head = new THREE.Group();
+    head.add(box(0.7, 0.45, 0.7, mat('#0B6B74')), box(0.12, 0.12, 0.7, mat('#1D2B2A'), 0, 0.02, -0.5));
+    head.position.set(x, 1.05, z);
+    group.add(head);
+    heads.push(head);
+  }
+
+  // code panels: the turrets run the C# you write
+  const panel = (x: number, y: number, z: number, ry: number) => {
+    const p = new THREE.Group();
+    p.add(box(3.2, 2, 0.06, mat('#1D2B2A')));
+    for (let j = 0; j < 8; j++) {
+      const w = 0.5 + r() * 1.9;
+      p.add(box(w, 0.07, 0.02, mat(j % 3 === 0 ? '#0B6B74' : '#C5D2AC', { emissive: 0.4 }), -1.4 + w / 2 + (j % 4 === 3 ? 0.3 : 0), 0.75 - j * 0.2, 0.04));
+    }
+    p.position.set(x, y, z);
+    p.rotation.y = ry;
+    group.add(p);
+  };
+  panel(-4.6, 1.9, -13, 0.5);
+  panel(5.2, 2.1, -24, -0.6);
+  panel(-5, 1.9, -33, 0.45);
+
+  const bugs = Array.from({ length: 7 }, () => {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), mat('#1D2B2A'));
+    group.add(b);
+    return b;
+  });
+
+  return {
+    group,
+    update(t) {
+      heads.forEach((h, i) => (h.rotation.y = Math.sin(t * 0.7 + i) * 1.1));
+      bugs.forEach((b, i) => {
+        const z = -2 - ((t * 1.4 + i * 6.3) % (L - 5));
+        b.position.set(pathX(z), 0.24 + Math.abs(Math.sin(t * 8 + i)) * 0.06, z);
+      });
+    },
+  };
+}
+
+/* ---------- ECO: platforms in the dark, and echoes replaying the same moves ---------- */
+
+function eco(): Built {
+  const group = new THREE.Group();
+  const r = rng(11);
+  group.add(floor(46, L, '#111A30'));
+  for (let z = -2; z > -L; z -= 4) group.add(box(46, 0.01, 0.05, mat('#2A3550'), 0, 0.01, z));
+
+  for (let i = 0; i < 20; i++) {
+    const side = i % 2 ? 1 : -1;
+    const x = side * (3 + r() * 7);
+    const y = 0.6 + r() * 4.2;
+    const z = -3 - i * 2.3;
+    group.add(box(2.6, 0.35, 1.6, mat('#2A3550'), x, y, z));
+    group.add(box(2.6, 0.04, 1.6, mat('#5CC8FF', { emissive: 0.5 }), x, y + 0.19, z));
+  }
+
+  // three trails of echoes: the same figure, fainter each time
+  const ghosts: { m: THREE.Group; y: number; k: number }[] = [];
+  [-10, -21, -31].forEach((z0, trail) => {
+    for (let j = 0; j < 6; j++) {
+      const g = new THREE.Group();
+      const m = mat('#5CC8FF', { emissive: 0.7, opacity: 0.85 - j * 0.14 });
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.9, 8), m).translateY(0.45));
+      g.add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), m).translateY(1.12));
+      const x = (trail % 2 ? 1 : -1) * (0.6 + j * 0.75);
+      g.position.set(x, 0, z0 - j * 0.5);
+      group.add(g);
+      ghosts.push({ m: g, y: 0, k: j + trail * 3 });
+    }
+  });
+
+  // the loop: eight seconds, around and around
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.07, 8, 64), mat('#5CC8FF', { emissive: 1 }));
+  ring.position.set(0, 3.4, -21);
+  group.add(ring);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    group.add(box(0.08, 0.4, 0.08, mat('#DCE6F5', { emissive: 0.6 }), Math.cos(a) * 3, 3.4 + Math.sin(a) * 3, -21).rotateZ(a + Math.PI / 2));
+  }
+
+  for (let i = 0; i < 10; i++) {
+    const x = (i % 2 ? 1 : -1) * (15 + r() * 6);
+    group.add(box(0.15, 14, 0.15, mat('#5CC8FF', { emissive: 1, opacity: 0.35 }), x, 7, -3 - r() * (L - 6)));
+  }
+
+  return {
+    group,
+    update(t) {
+      ring.rotation.z = t * 0.25;
+      ghosts.forEach((g) => (g.m.position.y = Math.max(0, Math.sin(t * 2.2 - g.k * 0.45)) * 0.35));
+    },
+  };
+}
+
+/* ---------- Hors Antenne: a closed TV station, a corridor at night ---------- */
+
+function station(): Built {
+  const group = new THREE.Group();
+  const r = rng(23);
+  const W = 7;
+  const H = 3.2;
+  group.add(floor(W, L, '#1E2621'));
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(W, L), mat('#0B0E0C'));
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.position.set(0, H, -L / 2);
+  group.add(ceiling);
+  [-1, 1].forEach((side) => {
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(L, H), mat('#2C352F'));
+    wall.rotation.y = -side * (Math.PI / 2);
+    wall.position.set(side * (W / 2), H / 2, -L / 2);
+    group.add(wall);
+    group.add(box(0.04, 0.9, L, mat('#27302A'), side * (W / 2 - 0.03), 0.45, -L / 2));
+  });
+  group.add(box(W, H, 0.1, mat('#0F1411'), 0, H / 2, -L + 0.5));
+  group.add(box(1.6, 0.4, 0.05, mat('#F0463A', { emissive: 0.9 }), 0, 2.5, -L + 0.58));
+
+  const tubes: THREE.Mesh[] = [];
+  for (let z = -3; z > -L + 2; z -= 5) {
+    const m = new THREE.MeshLambertMaterial({ color: '#D5DED6', emissive: '#D5DED6', emissiveIntensity: 1 });
+    const tube = box(1.4, 0.05, 0.18, m, 0, H - 0.05, z);
+    group.add(tube);
+    tubes.push(tube);
+  }
+
+  for (let z = -6; z > -L + 4; z -= 9) {
+    const side = (Math.round(-z / 9) % 2 ? 1 : -1) as 1 | -1;
+    const door = box(0.1, 2.3, 1.1, mat('#0E120F'), side * (W / 2 - 0.05), 1.15, z);
+    group.add(door);
+    if (r() < 0.6) group.add(box(0.03, 0.12, 0.4, mat('#F0463A', { emissive: 0.8 }), side * (W / 2 - 0.08), 2.5, z));
+  }
+
+  const screens: THREE.MeshLambertMaterial[] = [];
+  for (let i = 0; i < 6; i++) {
+    const x = 2.4;
+    const y = 0.35 + Math.floor(i / 2) * 0.6;
+    const z = -22 - (i % 2) * 0.8;
+    group.add(box(0.6, 0.55, 0.7, mat('#2A302B'), x, y, z));
+    const sm = new THREE.MeshLambertMaterial({ color: '#93A096', emissive: '#93A096', emissiveIntensity: 0.8 });
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.4), sm);
+    screen.rotation.y = -Math.PI / 2;
+    screen.position.set(x - 0.31, y, z);
+    group.add(screen);
+    screens.push(sm);
+  }
+
+  // a few tubes really light the corridor
+  [-8, -20, -33, -43].forEach((z) => {
+    const light = new THREE.PointLight('#D5DED6', 14, 11, 2);
+    light.position.set(0, H - 0.3, z);
+    group.add(light);
+  });
+
+  const rec = box(0.14, 0.14, 0.14, mat('#F0463A', { emissive: 1 }), -3.3, 2.6, -30);
+  group.add(rec);
+
+  return {
+    group,
+    update(t) {
+      rec.visible = Math.floor(t * 1.25) % 2 === 0;
+      const tick = Math.floor(t * 12);
+      screens.forEach((m, i) => (m.emissiveIntensity = 0.4 + (((tick * 31 + i * 17) % 7) / 7) * 0.8));
+      (tubes[2].material as THREE.MeshLambertMaterial).emissiveIntensity = (tick * 13) % 9 < 2 ? 0.05 : 1;
+      (tubes[5].material as THREE.MeshLambertMaterial).emissiveIntensity = (tick * 7) % 11 < 1 ? 0.1 : 1;
+    },
+  };
+}
+
+const BUILDERS: Partial<Record<Slug, () => Built>> = {
+  'hello-garden': garden,
+  eco,
+  'hors-antenne': station,
+};
+
+export function buildWorld(slug: Slug): Built {
+  return (BUILDERS[slug] ?? garden)();
+}
