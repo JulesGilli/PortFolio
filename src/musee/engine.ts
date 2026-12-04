@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { DOORS, KEYS, L, MUSEUM, SCENES, zoneOf, type V3 } from './plan';
-import { AMBIENCE, HALL_AMBIENCE, buildDoor, buildHall, buildWorld, type Ambience } from './worlds';
+import { AMBIENCE, HALL_AMBIENCE, PORTAL_STENCIL, buildDoor, buildHall, buildPortal, buildWorld, paintGlass, throughPortal, type Ambience } from './worlds';
 import { cahierOf, bySlug } from '../data/games';
 
 /** A piece of HTML that floats in the scene, anchored at a point, `width` metres wide. */
@@ -20,6 +20,8 @@ export interface MuseumHandle {
   setPanels: (panels: PanelRef[]) => void;
   /** skip the glide and stand at the target at once */
   jump: () => void;
+  /** dev: hold the camera at a world matrix (column-major) and vertical fov, or give it back to the walk (null) */
+  pose: (m: number[] | null, fovY?: number) => { x: number; y: number; z: number };
   dispose: () => void;
 }
 
@@ -32,11 +34,12 @@ const smooth = (v: number) => {
 /** Throws if WebGL is unavailable: the page then keeps its flat fallback. */
 export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; still: boolean; onZone: (zone: number) => void }): MuseumHandle {
   const dpr = window.devicePixelRatio || 1;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 2, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 2, stencil: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(dpr, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
+  if (import.meta.env.DEV) Object.assign(window, { museeScene: scene, THREE });
   const bg = new THREE.Color(HALL_AMBIENCE.bg);
   scene.background = bg;
   const fog = new THREE.Fog(bg.clone(), HALL_AMBIENCE.near, HALL_AMBIENCE.far);
@@ -62,9 +65,49 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
   const draco = new DRACOLoader().setDecoderPath(`${base}draco/`);
   const gltf = new GLTFLoader().setDRACOLoader(draco);
   let disposed = false;
+  // worlds whose scene just arrived: a portal's stencil is set on them again
+  const fresh = new Set<number>();
+  // a world captured from the game itself: a Gaussian splat (its sky is a panorama, AMBIENCE.skyMap). All
+  // splats go through one renderer, whose stencil test follows the visit (see the frame loop).
+  let sparkMat: THREE.ShaderMaterial | null = null;
+  const splats = new Set<number>();
+  async function loadSplat(i: number, url: string) {
+    const { SparkRenderer, SplatMesh } = await import('@sparkjsdev/spark');
+    if (disposed) return;
+    if (!sparkMat) {
+      const s = new SparkRenderer({ renderer });
+      s.material.stencilWrite = true;
+      s.material.stencilRef = PORTAL_STENCIL;
+      s.material.stencilZPass = THREE.KeepStencilOp;
+      sparkMat = s.material;
+      scene.add(s);
+    }
+    const mesh = new SplatMesh({ url: `${base}${url}` });
+    await mesh.initialized;
+    if (disposed) return;
+    const w = worlds[i];
+    [...w.group.children].forEach((child) => {
+      w.group.remove(child);
+      child.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) m.geometry.dispose();
+      });
+    });
+    w.group.add(mesh);
+    worlds[i] = { group: w.group };
+    splats.add(i);
+    fresh.add(i);
+  }
+
   MUSEUM.forEach((slug, i) => {
     const url = SCENES[slug];
     if (!url) return;
+    if (/\.(ply|spz|sog|splat|ksplat)$/i.test(url)) {
+      loadSplat(i, url).catch(() => {
+        /* keep the placeholder */
+      });
+      return;
+    }
     gltf.load(
       `${base}${url}`,
       (res) => {
@@ -89,6 +132,7 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
         });
         w.group.add(res.scene);
         worlds[i] = { group: w.group, update: w.skyUpdate };
+        fresh.add(i);
       },
       undefined,
       () => {
@@ -96,12 +140,20 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
       },
     );
   });
+  // the hall's door fills the view; between worlds, a wall around the mark, or in an open landscape a frame
+  // standing in it. Through the mark, a pane with the next world's sky; that world is drawn only there.
   const doors = DOORS.map((z, i) => {
     const before = i === 0 ? null : cahierOf(bySlug(MUSEUM[i - 1]));
-    const d = before ? buildDoor(before.spot, before.ink, { w: 13, h: 12 }) : buildDoor('#C8321F', '#121212');
+    const portal = i > 0 && !!AMBIENCE[MUSEUM[i - 1]]?.outdoor;
+    const d = !before
+      ? buildDoor('#C8321F', '#121212')
+      : portal
+        ? buildPortal(before.spot)
+        : buildDoor(before.spot, before.ink, { w: 13, h: 12 });
     d.group.position.z = z;
+    paintGlass(d, (AMBIENCE[MUSEUM[i]] ?? HALL_AMBIENCE).bg, null);
     scene.add(d.group);
-    return d;
+    return { ...d, portal, through: false };
   });
 
   // the walk: positions at a steady speed (arc length), the gaze follows the same parameter
@@ -121,18 +173,34 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
   const zones: Ambience[] = [HALL_AMBIENCE, ...MUSEUM.map((s) => AMBIENCE[s] ?? HALL_AMBIENCE)];
   const cA = new THREE.Color();
   const cB = new THREE.Color();
+  // the game's own skies, for the worlds captured as splats
+  const skyMaps: (THREE.Texture | null)[] = zones.map(() => null);
+  zones.forEach((zn, i) => {
+    if (!zn.skyMap) return;
+    new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}${zn.skyMap}`, (tex) => {
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      skyMaps[i] = tex;
+      // and in the pane of the door that leads there
+      if (i > 0) paintGlass(doors[i - 1], zn.bg, tex);
+    });
+  });
   function ambience(z: number) {
     let from: Ambience;
     let to: Ambience;
     let f = 0;
+    let here: number;
     const d = DOORS.findIndex((dz) => Math.abs(z - dz) < 2.5);
     if (d >= 0) {
       from = zones[d];
       to = zones[d + 1];
       f = smooth((DOORS[d] + 2.5 - z) / 5);
+      here = f < 0.5 ? d : d + 1;
     } else {
-      from = to = zones[zoneOf(z)];
+      here = zoneOf(z);
+      from = to = zones[here];
     }
+    scene.background = skyMaps[here] ?? bg;
     bg.lerpColors(cA.set(from.bg), cB.set(to.bg), f);
     fog.color.copy(bg);
     fog.near = THREE.MathUtils.lerp(from.near, to.near, f);
@@ -195,6 +263,7 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
   let visible = false;
   let last = performance.now();
   let zone = -1;
+  let held: THREE.Matrix4 | null = null;
   const p = new THREE.Vector3();
   const a = new THREE.Vector3();
 
@@ -208,12 +277,17 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
     aim.getPoint(t, a);
     look.x += (look.tx - look.x) * (1 - Math.exp(-dt * 2.5));
     look.y += (look.ty - look.y) * (1 - Math.exp(-dt * 2.5));
-    camera.position.copy(p);
-    camera.position.x += look.x * 0.12;
-    camera.position.y -= look.y * 0.06;
-    camera.lookAt(a);
-    camera.rotateY(-look.x * 0.07);
-    camera.rotateX(-look.y * 0.045);
+    if (held) {
+      held.decompose(camera.position, camera.quaternion, a);
+      p.copy(camera.position);
+    } else {
+      camera.position.copy(p);
+      camera.position.x += look.x * 0.12;
+      camera.position.y -= look.y * 0.06;
+      camera.lookAt(a);
+      camera.rotateY(-look.x * 0.07);
+      camera.rotateX(-look.y * 0.045);
+    }
     camera.updateMatrixWorld();
 
     ambience(p.z);
@@ -224,7 +298,25 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
       opts.onZone(z);
     }
     const time = now / 1000;
-    worlds.forEach((w) => w.update?.(time));
+    worlds.forEach((w, i) => {
+      const d = doors[i];
+      // seen through its door from the world before: the last 12 m of a walk, all of it through a portal
+      w.group.visible = z === i + 1 || (z === i && (d.portal || p.z < DOORS[i] + 12));
+      // until the eye is through the door, the world beyond is drawn in its pane only
+      const before = p.z > DOORS[i] + 0.15;
+      d.glass.visible = before;
+      if (d.through !== before || fresh.has(i)) {
+        d.through = before;
+        throughPortal(w.group, before);
+      }
+      if (w.group.visible) w.update?.(time);
+    });
+    fresh.clear();
+    // the splats: the world one stands in is drawn around the pane ahead, the one beyond only inside it
+    if (sparkMat) {
+      const func = splats.has(z - 1) ? THREE.NotEqualStencilFunc : THREE.EqualStencilFunc;
+      if (sparkMat.stencilFunc !== func) sparkMat.stencilFunc = func;
+    }
     renderer.render(scene, camera);
     placePanels(z);
     raf = visible ? requestAnimationFrame(frame) : 0;
@@ -265,6 +357,12 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
     },
     jump() {
       shown = target;
+    },
+    pose(m, fovY) {
+      held = m ? new THREE.Matrix4().fromArray(m) : null;
+      camera.fov = fovY ?? (camera.aspect < 0.8 ? 68 : 55);
+      camera.updateProjectionMatrix();
+      return { x: camera.position.x, y: camera.position.y, z: camera.position.z };
     },
     dispose() {
       disposed = true;

@@ -12,7 +12,8 @@ export const MUSEUM: Slug[] = ['hors-antenne', 'feel', 'color-gap'];
 /** The real scenes, baked in Blender (tools/musee/). A world without one keeps its placeholder. */
 export const SCENES: Partial<Record<Slug, string>> = {
   'hors-antenne': 'musee/hors-antenne.glb',
-  feel: 'musee/feel.glb',
+  // captured from the game itself (tools/musee/splat_*.py): the camp's beach at sunset
+  feel: 'musee/feel.sog',
   'color-gap': 'musee/color-gap.glb',
 };
 export const L = 48;

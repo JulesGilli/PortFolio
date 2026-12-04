@@ -19,12 +19,16 @@ export interface Built {
 /** Light and air of a zone (the hall, then each world). */
 export interface Ambience {
   bg: string;
+  /** a panorama of the game's own sky (equirectangular), drawn behind a world captured as a splat */
+  skyMap?: string;
   sky: string;
   ground: string;
   hemi: number;
   sun: number;
   near: number;
   far: number;
+  /** an open landscape: its way out is a frame standing in it, not a wall (see buildPortal) */
+  outdoor?: boolean;
 }
 
 export const HALL_AMBIENCE: Ambience = { bg: '#F2EFE6', sky: '#ffffff', ground: '#d8d2c4', hemi: 2.4, sun: 1.0, near: 12, far: 75 };
@@ -33,7 +37,7 @@ export const AMBIENCE: Record<string, Ambience> = {
   'hello-garden': { bg: '#EAF2D7', sky: '#ffffff', ground: '#C5D2AC', hemi: 2.2, sun: 1.4, near: 8, far: 62 },
   eco: { bg: '#0B1020', sky: '#5CC8FF', ground: '#0B1020', hemi: 0.8, sun: 0.25, near: 4, far: 42 },
   'hors-antenne': { bg: '#070908', sky: '#93A096', ground: '#1A201C', hemi: 1.1, sun: 0, near: 14, far: 80 },
-  feel: { bg: '#0B1147', sky: '#A9AED2', ground: '#0B1147', hemi: 1.0, sun: 0.35, near: 18, far: 90 },
+  feel: { bg: '#3A3C7E', skyMap: 'musee/feel-sky.jpg', sky: '#FFD9A8', ground: '#8A6A4A', hemi: 1.6, sun: 0.9, near: 120, far: 600, outdoor: true },
   'color-gap': { bg: '#F4F1EA', sky: '#ffffff', ground: '#C9C4B6', hemi: 2.4, sun: 1.2, near: 30, far: 120 },
 };
 
@@ -104,10 +108,62 @@ const mirror = (pts: [number, number][]) => pts.map(([x, y]) => [30 - x, y] as [
 
 export interface Door extends Built {
   setOpen: (open: number) => void;
+  /** the pane in the mark: the next world's sky, and the stencil its scene is drawn through */
+  glass: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 }
 
-/** size: half width and height of the wall around the door. The hall's fills the view; the doors
- * between worlds are portals standing in the landscape, so an outdoor world keeps its sky. */
+/** The stencil value a door's pane writes: the next world draws only there, a splat world around it elsewhere. */
+export const PORTAL_STENCIL = 1;
+
+/**
+ * The pane that fills the mark, drawn before anything else: the next world's sky seen through it (its
+ * panorama, looked up by the direction of the eye, or its air's colour), and the stencil its scene keeps to.
+ */
+function glassPane() {
+  const material = new THREE.ShaderMaterial({
+    uniforms: { map: { value: null as THREE.Texture | null }, color: { value: new THREE.Color('#000000') } },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorld;
+      void main() {
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vWorld = w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D map;
+      uniform vec3 color;
+      uniform bool hasMap;
+      varying vec3 vWorld;
+      void main() {
+        vec3 d = normalize(vWorld - cameraPosition);
+        // the same lookup as an equirectangular scene.background
+        vec2 uv = vec2(atan(d.z, d.x) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5);
+        gl_FragColor = vec4(hasMap ? texture2D(map, uv).rgb : color, 1.0);
+        #include <colorspace_fragment>
+      }`,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    stencilWrite: true,
+    stencilRef: PORTAL_STENCIL,
+    stencilFunc: THREE.AlwaysStencilFunc,
+    stencilZPass: THREE.ReplaceStencilOp,
+  });
+  material.uniforms.hasMap = { value: false };
+  const glass = new THREE.Mesh(new THREE.ShapeGeometry(shape(CROSS)), material);
+  glass.renderOrder = -10;
+  return glass;
+}
+
+/** Show the next world's sky in a door's pane: its panorama once loaded, its air's colour until then. */
+export function paintGlass(door: Door, color: string, map: THREE.Texture | null) {
+  const u = door.glass.material.uniforms;
+  u.color.value.set(color);
+  u.map.value = map;
+  u.hasMap.value = !!map;
+}
+
+/** size: half width and height of the wall around the door. The hall's fills the view; between indoor
+ * worlds, a smaller wall closes the way. */
 export function buildDoor(wall: string, leaf: string, size: { w: number; h: number } = { w: 70, h: 45 }): Door {
   const group = new THREE.Group();
 
@@ -115,6 +171,8 @@ export function buildDoor(wall: string, leaf: string, size: { w: number; h: numb
   outer.holes.push(new THREE.Path(CROSS.map(toV)));
   const wallMesh = new THREE.Mesh(new THREE.ShapeGeometry(outer), new THREE.MeshLambertMaterial({ color: wall, side: THREE.DoubleSide }));
   group.add(wallMesh);
+  const glass = glassPane();
+  group.add(glass);
 
   const leafMat = new THREE.MeshLambertMaterial({ color: leaf });
   const extrude = { depth: 0.12, bevelEnabled: false };
@@ -125,11 +183,55 @@ export function buildDoor(wall: string, leaf: string, size: { w: number; h: numb
 
   return {
     group,
+    glass,
     setOpen(open) {
       left.position.x = -open * 1.9;
       right.position.x = open * 1.9;
     },
   };
+}
+
+/**
+ * The way out of an open landscape: the mark as a frame standing in it, its pane opening onto the next
+ * world. The landscape goes on around the frame, behind it too.
+ */
+export function buildPortal(frame: string): Door {
+  const group = new THREE.Group();
+  const b = 1.6; // frame width, in grid units (0.19 m)
+  const outer: [number, number][] = [
+    [10 - b, -b], [20 + b, -b], [20 + b, 10 - b], [30 + b, 10 - b], [30 + b, 20 + b], [20 + b, 20 + b],
+    [20 + b, 30 + b], [10 - b, 30 + b], [10 - b, 20 + b], [-b, 20 + b], [-b, 10 - b], [10 - b, 10 - b],
+  ];
+  const frameMesh = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(shape(outer, [CROSS]), { depth: 0.36, bevelEnabled: false }),
+    // a flat ink, like the mark on the page: the same from any world's light
+    new THREE.MeshBasicMaterial({ color: frame }),
+  );
+  frameMesh.position.z = -0.18;
+  group.add(frameMesh);
+  const glass = glassPane();
+  group.add(glass);
+  return {
+    group,
+    glass,
+    setOpen: () => {
+      /* nothing slides: the pane is always open */
+    },
+  };
+}
+
+/** Draw a world only through its door's pane (on), or everywhere again (off). */
+export function throughPortal(root: THREE.Object3D, on: boolean) {
+  root.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    if (!m) return;
+    (Array.isArray(m) ? m : [m]).forEach((x) => {
+      x.stencilWrite = on;
+      x.stencilRef = PORTAL_STENCIL;
+      x.stencilFunc = THREE.EqualStencilFunc;
+      x.stencilZPass = THREE.KeepStencilOp;
+    });
+  });
 }
 
 /* ---------- the hall ---------- */
