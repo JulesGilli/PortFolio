@@ -3,21 +3,30 @@ import { useTranslation } from 'react-i18next';
 import { Lines } from './Mark';
 import { useReveal, useTone } from './scroll';
 import { LangHint } from '../components/ui/LangHint';
-import { INDEXED, PLAYABLE_HERE, shotSrc, type Game } from '../data/games';
+import { INDEXED, PLAYABLE_HERE, bySlug, shotSrc, type Game, type Slug } from '../data/games';
 
 const GAMES = INDEXED.filter((g) => g.slug !== 'speed-typo');
+const BASE = import.meta.env.BASE_URL;
+
+/**
+ * Behind each word of the cover, the game it describes (same order as duo.hero.words).
+ * `video`: a short muted loop under public/videos/hero/ (mp4, 6 to 10 s, under 3 MB).
+ * Until a game has one, its capture stands in, slowly zooming.
+ */
+const BEHIND: { slug: Slug; shot: number; video?: string }[] = [
+  { slug: 'hors-antenne', shot: 0 },
+  { slug: 'feel', shot: 0 },
+  { slug: 'color-gap', shot: 0 },
+];
+
+const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The word that changes: each letter comes into focus, one after the other. */
-function Rotating({ words }: { words: string[] }) {
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (words.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const id = window.setInterval(() => setI((v) => (v + 1) % words.length), 2600);
-    return () => window.clearInterval(id);
-  }, [words.length]);
-  const word = words[i] ?? '';
+function Word({ word }: { word: string }) {
+  // long words shrink so they never leave a phone's screen
+  const size = `min(1em, ${(94 / Math.max(1, word.length * 0.5)).toFixed(2)}vw)`;
   return (
-    <span key={word} className="d-swap inline-block whitespace-nowrap" aria-live="off">
+    <span key={word} className="d-swap inline-block whitespace-nowrap" style={{ fontSize: size }}>
       {[...word].map((c, k) => (
         <span key={k} style={{ '--i': k } as CSSProperties}>
           {c === ' ' ? ' ' : c}
@@ -27,36 +36,27 @@ function Rotating({ words }: { words: string[] }) {
   );
 }
 
-/** A strip of captures from every game, running sideways. Each one opens its game. */
-function Strip({ onOpen }: { onOpen: (g: Game) => void }) {
-  const frames = GAMES.flatMap((g) => g.shots.slice(0, g.featured ? 2 : 1).map((s) => ({ g, s })));
-  const loop = [...frames, ...frames];
+/** The game behind the words: its video if there is one, else its capture. Only the current one plays. */
+function Behind({ game, shot, video, on }: { game: Game; shot: number; video?: string; on: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const s = game.shots[shot] ?? game.shots[0];
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    if (on && !still()) {
+      v.play().catch(() => {
+        /* autoplay refused: the poster stays */
+      });
+    } else v.pause();
+  }, [on]);
+  const poster = s ? shotSrc(game.slug, s, 1600) : undefined;
   return (
-    <div className="d-marquee-wrap overflow-hidden">
-      <ul className="d-marquee" style={{ '--d-dur': `${frames.length * 6}s` } as CSSProperties}>
-        {loop.map(({ g, s }, i) => (
-          <li key={i} className="shrink-0" aria-hidden={i >= frames.length || undefined}>
-            <button
-              type="button"
-              onClick={() => onOpen(g)}
-              tabIndex={i >= frames.length ? -1 : undefined}
-              className="block h-[clamp(150px,25svh,240px)] overflow-hidden bg-[#121212]"
-              style={{ aspectRatio: `${s.w} / ${s.h}` }}
-              aria-label={g.title}
-            >
-              <img
-                src={shotSrc(g.slug, s, 800)}
-                alt=""
-                width={s.w}
-                height={s.h}
-                loading={i < 6 ? 'eager' : 'lazy'}
-                decoding="async"
-                className="h-full w-full object-cover transition-transform duration-700 hover:scale-105"
-              />
-            </button>
-          </li>
-        ))}
-      </ul>
+    <div className={`absolute inset-0 transition-opacity duration-1000 ${on ? 'opacity-100' : 'opacity-0'}`} aria-hidden>
+      {video ? (
+        <video ref={ref} src={`${BASE}${video}`} poster={poster} muted loop playsInline preload={on ? 'auto' : 'none'} className="h-full w-full object-cover" />
+      ) : (
+        poster && <img src={poster} alt="" decoding="async" className={`h-full w-full object-cover ${on ? 'd-zoom' : ''}`} />
+      )}
     </div>
   );
 }
@@ -64,17 +64,42 @@ function Strip({ onOpen }: { onOpen: (g: Game) => void }) {
 export function Hero({ onOpen }: { onOpen: (g: Game) => void }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
-  useReveal(ref, 0);
   const section = useRef<HTMLElement>(null);
+  useReveal(ref, 0);
   useTone(section, 'light');
   const before = t('duo.hero.before', { returnObjects: true }) as string[];
   const words = t('duo.hero.words', { returnObjects: true }) as string[];
   const after = t('duo.hero.after', { returnObjects: true }) as string[];
-  const lines = [...before, <Rotating key="w" words={words} />, ...after];
+  const n = Math.min(words.length, BEHIND.length);
+  const [i, setI] = useState(0);
+
+  useEffect(() => {
+    if (n < 2 || still()) return;
+    const id = window.setInterval(() => setI((v) => (v + 1) % n), 4200);
+    return () => window.clearInterval(id);
+  }, [n]);
+
+  const current = bySlug(BEHIND[i]?.slug ?? '');
+  const lines = [...before, <Word key="w" word={words[i] ?? ''} />, ...after];
 
   return (
-    <section ref={section} id="hero" className="relative flex min-h-[100svh] flex-col pt-14 md:pt-16" aria-labelledby="hero-title">
-      <LangHint />
+    <section
+      ref={section}
+      id="hero"
+      className="relative flex min-h-[100svh] flex-col overflow-hidden bg-[#121212] pt-14 text-[#f2efe6] md:pt-16"
+      style={{ '--ink': '#f2efe6', '--ink2': 'rgba(242, 239, 230, 0.7)' } as CSSProperties}
+      aria-labelledby="hero-title"
+    >
+      {BEHIND.slice(0, n).map((b, k) => {
+        const g = bySlug(b.slug);
+        return g ? <Behind key={b.slug} game={g} shot={b.shot} video={b.video} on={k === i} /> : null;
+      })}
+      {/* a flat veil, so the words read on any frame */}
+      <div className="absolute inset-0 bg-[#121212]/45" aria-hidden />
+
+      <div className="relative">
+        <LangHint />
+      </div>
       <div className="d-pad relative flex flex-1 flex-col items-center justify-center py-10">
         <h1 id="hero-title" ref={ref as never} className="d-rise d-display d-hero text-center">
           <span className="sr-only">
@@ -91,7 +116,17 @@ export function Hero({ onOpen }: { onOpen: (g: Game) => void }) {
           {t('duo.hero.right', { games: GAMES.length, playable: PLAYABLE_HERE })}
         </p>
       </div>
-      <Strip onOpen={onOpen} />
+
+      {current && (
+        <div className="d-pad relative flex items-end justify-between gap-4 pb-6">
+          <button type="button" onClick={() => onOpen(current)} className="d-label d-square text-left hover:underline">
+            {t('duo.hero.behind', { title: current.title, year: current.year ?? '' })}
+          </button>
+          <a href="#musee" className="d-label hover:underline">
+            {t('duo.hero.enter')} ↓
+          </a>
+        </div>
+      )}
     </section>
   );
 }

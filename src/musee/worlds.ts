@@ -29,6 +29,8 @@ export const AMBIENCE: Record<string, Ambience> = {
   'hello-garden': { bg: '#EAF2D7', sky: '#ffffff', ground: '#C5D2AC', hemi: 2.2, sun: 1.4, near: 8, far: 62 },
   eco: { bg: '#0B1020', sky: '#5CC8FF', ground: '#0B1020', hemi: 0.8, sun: 0.25, near: 4, far: 42 },
   'hors-antenne': { bg: '#070908', sky: '#93A096', ground: '#1A201C', hemi: 1.1, sun: 0, near: 3, far: 36 },
+  feel: { bg: '#0B1147', sky: '#A9AED2', ground: '#0B1147', hemi: 1.0, sun: 0.35, near: 6, far: 50 },
+  'color-gap': { bg: '#F4F1EA', sky: '#ffffff', ground: '#C9C4B6', hemi: 2.4, sun: 1.2, near: 10, far: 70 },
 };
 
 /* ---------- small helpers ---------- */
@@ -260,7 +262,7 @@ function eco(): Built {
 
 /* ---------- Hors Antenne: a closed TV station, a corridor at night ---------- */
 
-function station(): Built {
+function station(last: boolean): Built {
   const group = new THREE.Group();
   const r = rng(23);
   const W = 7;
@@ -277,8 +279,10 @@ function station(): Built {
     group.add(wall);
     group.add(box(0.04, 0.9, L, mat('#27302A'), side * (W / 2 - 0.03), 0.45, -L / 2));
   });
-  group.add(box(W, H, 0.1, mat('#0F1411'), 0, H / 2, -L + 0.5));
-  group.add(box(1.6, 0.4, 0.05, mat('#F0463A', { emissive: 0.9 }), 0, 2.5, -L + 0.58));
+  if (last) {
+    group.add(box(W, H, 0.1, mat('#0F1411'), 0, H / 2, -L + 0.5));
+    group.add(box(1.6, 0.4, 0.05, mat('#F0463A', { emissive: 0.9 }), 0, 2.5, -L + 0.58));
+  }
 
   const tubes: THREE.Mesh[] = [];
   for (let z = -3; z > -L + 2; z -= 5) {
@@ -331,12 +335,142 @@ function station(): Built {
   };
 }
 
-const BUILDERS: Partial<Record<Slug, () => Built>> = {
+/* ---------- Feel: a night plain under the sky of 1377, the astronomer's instruments and pages ---------- */
+
+function night(): Built {
+  const group = new THREE.Group();
+  const r = rng(31);
+  group.add(floor(70, L, '#141B5C'));
+
+  // the sky: stars on a dome, a moon; out of the fog's reach
+  const n = 700;
+  const pts = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const az = r() * Math.PI * 2;
+    const el = 0.08 + r() * 1.45;
+    pts[i * 3] = Math.cos(az) * Math.cos(el) * 70;
+    pts[i * 3 + 1] = Math.sin(el) * 70;
+    pts[i * 3 + 2] = -L / 2 + Math.sin(az) * Math.cos(el) * 70;
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#EFE6CF', size: 0.35, fog: false }));
+  group.add(stars);
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(2.2, 24, 16), new THREE.MeshBasicMaterial({ color: '#EFE6CF', fog: false }));
+  moon.position.set(-26, 30, -L - 30);
+  group.add(moon);
+
+  // grass: low tufts everywhere
+  for (let i = 0; i < 140; i++) {
+    const x = (r() - 0.5) * 40;
+    if (Math.abs(x) < 1.4) continue;
+    group.add(box(0.08, 0.25 + r() * 0.35, 0.08, mat('#2B3378'), x, 0.2, -1 - r() * (L - 2)).rotateZ((r() - 0.5) * 0.5));
+  }
+
+  // standing stones along the way
+  for (let i = 0; i < 9; i++) {
+    const side = i % 2 ? 1 : -1;
+    const h = 2.5 + r() * 2.5;
+    group.add(box(0.7, h, 0.5, mat('#2B3378'), side * (5 + r() * 5), h / 2, -4 - i * 4.8));
+  }
+
+  // the armillary sphere: brass rings turning slowly
+  const sphere = new THREE.Group();
+  const brass = mat('#E9B44C', { emissive: 0.25 });
+  [0, 1, 2, 3].forEach((k) => {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.6 - k * 0.05, 0.035, 8, 64), brass);
+    ring.rotation.set(k === 1 ? Math.PI / 2 : 0, k * 0.7, k === 3 ? 0.41 : 0);
+    sphere.add(ring);
+  });
+  sphere.add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), brass));
+  sphere.position.set(-4.5, 3, -19);
+  group.add(sphere, box(0.12, 1.4, 0.12, mat('#E9B44C'), -4.5, 0.7, -19));
+
+  // the quadrant: a quarter circle on a post
+  const quadrant = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.04, 6, 32, Math.PI / 2), brass);
+  quadrant.position.set(4.6, 1.6, -30);
+  quadrant.rotation.y = -0.6;
+  group.add(quadrant, box(0.08, 1.6, 0.08, mat('#E9B44C'), 4.6, 0.8, -30));
+
+  // the observatory, far off
+  group.add(new THREE.Mesh(new THREE.CylinderGeometry(2, 2.3, 10, 16), mat('#1D2566')).translateX(12).translateY(5).translateZ(-40));
+  group.add(new THREE.Mesh(new THREE.SphereGeometry(2, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#2B3378')).translateX(12).translateY(10).translateZ(-40));
+
+  // the astronomer's pages, adrift
+  const pages: THREE.Mesh[] = [];
+  for (let i = 0; i < 22; i++) {
+    const page = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.58), new THREE.MeshLambertMaterial({ color: '#EFE6CF', emissive: '#EFE6CF', emissiveIntensity: 0.35, side: THREE.DoubleSide }));
+    page.position.set((r() - 0.5) * 14, 1 + r() * 3.5, -3 - r() * (L - 8));
+    page.rotation.set(r() * 3, r() * 3, r() * 3);
+    group.add(page);
+    pages.push(page);
+  }
+
+  // a shooting star now and then
+  const meteor = box(0.05, 0.05, 3, new THREE.MeshBasicMaterial({ color: '#EFE6CF', fog: false }));
+  group.add(meteor);
+
+  return {
+    group,
+    update(t) {
+      sphere.rotation.y = t * 0.15;
+      sphere.children[0].rotation.x = t * 0.1;
+      pages.forEach((p, i) => {
+        p.position.y += Math.sin(t * 0.6 + i) * 0.0015;
+        p.rotation.y += 0.002 + (i % 3) * 0.001;
+      });
+      const k = (t % 7) / 7;
+      meteor.visible = k < 0.12;
+      meteor.position.set(20 - k * 160, 34 - k * 60, -L - 10);
+      meteor.lookAt(20 - (k + 0.01) * 160, 34 - (k + 0.01) * 60, -L - 10);
+    },
+  };
+}
+
+/* ---------- Color GAP: a white world where only one colour exists at a time ---------- */
+
+function colorGap(): Built {
+  const group = new THREE.Group();
+  const r = rng(41);
+  group.add(floor(70, L, '#EDEAE2'));
+  for (let z = -2; z > -L; z -= 3) group.add(box(70, 0.01, 0.03, mat('#C9C4B6'), 0, 0.01, z));
+
+  const COLORS = ['#E8B730', '#D2452F', '#2B5FC4'];
+  const sets = COLORS.map((c) => new THREE.MeshLambertMaterial({ color: c, transparent: true, opacity: 1 }));
+  for (let i = 0; i < 30; i++) {
+    const side = i % 2 ? 1 : -1;
+    const x = side * (2.6 + r() * 9);
+    const y = 0.5 + r() * 4.5;
+    const z = -3 - i * 1.5;
+    group.add(box(2.2, 0.3, 1.4, sets[i % 3], x, y, z));
+  }
+  // a few white pillars, and the player: a small dark cube
+  for (let i = 0; i < 8; i++) group.add(box(0.8, 9, 0.8, mat('#FFFFFF'), (i % 2 ? 1 : -1) * (14 + r() * 8), 4.5, -4 - r() * (L - 8)));
+  const hero = box(0.45, 0.45, 0.45, mat('#15150F'), 0.9, 0.225, -21);
+  group.add(hero);
+
+  return {
+    group,
+    update(t) {
+      const on = Math.floor(t / 2.2) % 3;
+      sets.forEach((m, i) => {
+        const target = i === on ? 1 : 0.08;
+        m.opacity += (target - m.opacity) * 0.08;
+        m.depthWrite = m.opacity > 0.5;
+      });
+      hero.position.y = 0.225 + Math.abs(Math.sin(t * 2.2)) * 0.6;
+    },
+  };
+}
+
+const BUILDERS: Partial<Record<Slug, (last: boolean) => Built>> = {
   'hello-garden': garden,
   eco,
   'hors-antenne': station,
+  feel: night,
+  'color-gap': colorGap,
 };
 
-export function buildWorld(slug: Slug): Built {
-  return (BUILDERS[slug] ?? garden)();
+export function buildWorld(slug: Slug, last = false): Built {
+  return (BUILDERS[slug] ?? garden)(last);
 }

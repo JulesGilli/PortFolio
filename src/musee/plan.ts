@@ -6,7 +6,7 @@ import type { Slug } from '../data/games';
  * The camera glides along key points at a steady pace; the scroll is the only engine.
  */
 
-export const MUSEUM: Slug[] = ['hello-garden', 'eco', 'hors-antenne'];
+export const MUSEUM: Slug[] = ['hors-antenne', 'feel', 'color-gap'];
 export const L = 48;
 export const DOORS = MUSEUM.map((_, i) => -i * L);
 

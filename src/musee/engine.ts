@@ -49,7 +49,7 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
   const hall = buildHall();
   scene.add(hall.group);
   const worlds = MUSEUM.map((slug, i) => {
-    const w = buildWorld(slug);
+    const w = buildWorld(slug, i === MUSEUM.length - 1);
     w.group.position.z = -i * L;
     scene.add(w.group);
     return w;

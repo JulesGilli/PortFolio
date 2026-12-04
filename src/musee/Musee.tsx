@@ -169,6 +169,11 @@ export function Musee({ onOpen }: { onOpen: (g: Game) => void }) {
                   {game.build ? `▶ ${t('duo.reel.play', { title: game.title })}` : `${t('duo.work.download')} ${game.title} ↗`}
                 </button>
               )}
+              {!game.build && !game.itch && game.devlogs && (
+                <a href={game.devlogs.playlist} target="_blank" rel="noopener noreferrer" className="d-chip" style={{ background: c.spot, color: c.onSpot }}>
+                  {t('devlogs.watch')} ↗
+                </a>
+              )}
               <button type="button" onClick={() => onOpen(game)} className="d-chip" style={{ background: c.ink, color: c.paper }}>
                 {t('cahier.dossier')} →
               </button>

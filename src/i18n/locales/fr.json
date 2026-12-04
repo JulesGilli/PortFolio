@@ -444,13 +444,15 @@
         "des jeux"
       ],
       "words": [
-        "courts",
-        "nerveux",
+        "inquiétants",
+        "contemplatifs",
         "poétiques"
       ],
       "after": [],
       "left": "Développeur de jeux\nUnity · C#",
-      "right": "{{games}} jeux, dont {{playable}} jouables\ndirectement dans cette page"
+      "right": "{{games}} jeux, dont {{playable}} jouables\ndirectement dans cette page",
+      "behind": "À l'image : {{title}}, {{year}}",
+      "enter": "Entrer dans le musée"
     },
     "reel": {
       "title": [

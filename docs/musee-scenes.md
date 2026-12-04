@@ -6,7 +6,7 @@ dans Blender pour qu'elles se branchent sans retouche.
 
 ## Un fichier par monde
 
-- `public/musee/hello-garden.glb`, `public/musee/eco.glb`, `public/musee/hors-antenne.glb`
+- `public/musee/hors-antenne.glb`, `public/musee/feel.glb`, `public/musee/color-gap.glb`
 - Le nom est le slug du jeu (voir `src/data/games.ts`). L'ordre de visite est dans `MUSEUM`, dans `src/musee/plan.ts`.
 
 ## Échelle et orientation (dans Blender)

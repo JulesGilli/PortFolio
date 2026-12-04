@@ -442,15 +442,17 @@
         "I make"
       ],
       "words": [
-        "short",
-        "tense",
+        "eerie",
+        "contemplative",
         "poetic"
       ],
       "after": [
         "games"
       ],
       "left": "Game developer\nUnity · C#",
-      "right": "{{games}} games, {{playable}} of them playable\nright here in this page"
+      "right": "{{games}} games, {{playable}} of them playable\nright here in this page",
+      "behind": "On screen: {{title}}, {{year}}",
+      "enter": "Enter the museum"
     },
     "reel": {
       "title": [

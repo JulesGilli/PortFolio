@@ -134,6 +134,9 @@ body {
 .d-line {
   display: block;
   overflow: hidden;
+  /* room above the caps, so accents (É, À) are not cut by the mask */
+  padding-top: 0.28em;
+  margin-top: -0.28em;
   padding-bottom: 0.04em;
   margin-bottom: -0.04em;
 }
@@ -167,6 +170,18 @@ body {
 .d-focus {
   animation: d-focus 700ms var(--d-out) both;
 }
+/* the capture behind the cover, slowly closing in */
+.d-zoom {
+  animation: d-zoom 9s cubic-bezier(0.2, 0, 0.2, 1) both;
+}
+@keyframes d-zoom {
+  from {
+    transform: scale(1.04);
+  }
+  to {
+    transform: scale(1.16);
+  }
+}
 @keyframes d-focus {
   from {
     filter: blur(22px);
@@ -188,7 +203,8 @@ body {
     transform: none;
   }
   .d-swap > span,
-  .d-focus {
+  .d-focus,
+  .d-zoom {
     animation: none;
   }
 }
