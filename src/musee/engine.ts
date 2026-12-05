@@ -168,14 +168,10 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
     return { ...d, portal, through: false };
   });
 
-  // the walk: positions at a steady speed (arc length), the gaze follows the same parameter
+  // the walk: positions at a steady speed (arc length). The gaze looks down the way ahead, leaning a little
+  // toward the text being read (see frame), never swinging from one sight to the next
   const pos = new THREE.CatmullRomCurve3(
     KEYS.map((k) => new THREE.Vector3(...k.p)),
-    false,
-    'centripetal',
-  );
-  const aim = new THREE.CatmullRomCurve3(
-    KEYS.map((k) => new THREE.Vector3(...k.a)),
     false,
     'centripetal',
   );
@@ -238,6 +234,8 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
 
   let panels: PanelRef[] = [];
   const sizes = new Map<HTMLElement, number>();
+  // how visible each panel was at the last frame: the gaze leans toward the one being read
+  const seenPanels = new Map<PanelRef, number>();
   const anchor = new THREE.Vector3();
   const inView = new THREE.Vector3();
   let viewW = 1;
@@ -251,7 +249,7 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
     // waits until it has gone
     let nearest = Infinity;
     let nearestAlpha = 0;
-    const drawn: { el: HTMLElement; alpha: number; depth: number; readable: boolean }[] = [];
+    const drawn: { panel: PanelRef; el: HTMLElement; alpha: number; depth: number; readable: boolean }[] = [];
     for (const panel of panels) {
       const el = panel.el;
       anchor.set(...panel.at);
@@ -283,12 +281,13 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
         nearest = depth;
         nearestAlpha = alpha;
       }
-      drawn.push({ el, alpha, depth, readable });
+      drawn.push({ panel, el, alpha, depth, readable });
     }
     for (const d of drawn) {
       const alpha = d.readable && d.depth > nearest ? d.alpha * (1 - nearestAlpha) : d.alpha;
       d.el.style.opacity = alpha.toFixed(3);
       d.el.style.visibility = alpha > 0.02 ? 'visible' : 'hidden';
+      seenPanels.set(d.panel, alpha);
     }
   }
 
@@ -302,6 +301,12 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
   const p = new THREE.Vector3();
   const a = new THREE.Vector3();
   const ahead = new THREE.Vector3();
+  const toText = new THREE.Vector3();
+  const gaze = new THREE.Vector3();
+  let gazeSet = false;
+  // the door is crossed this far before its plane: the next world takes the whole view at once (the near plane
+  // never cuts its pane, and the world left behind is never seen around it)
+  const CROSS = 0.25;
 
   function frame(now: number) {
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -310,14 +315,26 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
     if (Math.abs(target - shown) < 1e-6) shown = target;
     const t = pos.getUtoTmapping(shown, shown * walk);
     pos.getPoint(t, p);
-    aim.getPoint(t, a);
-    // held upright (a phone): the view is narrow, so the glances aside come back toward the way ahead, or the
-    // screen holds a lamp post instead of the place
-    if (camera.aspect < 0.8) {
-      pos.getPoint(pos.getUtoTmapping(Math.min(1, shown + 10 / walk), 0), ahead);
-      ahead.y = p.y + (a.y - p.y) * 0.5;
-      a.lerp(ahead, 0.45);
-    }
+    // the gaze: down the way, 9 m ahead, at the eye's height there (the ground may climb)
+    pos.getPoint(pos.getUtoTmapping(Math.min(1, shown + 9 / walk), 0), ahead);
+    ahead.sub(p);
+    if (ahead.lengthSq() < 4) pos.getTangent(t, ahead);
+    ahead.normalize();
+    // leaning toward the text being read: a little for a title (it is ahead anyway), more for a label aside
+    let lean = 0;
+    seenPanels.forEach((alpha, panel) => {
+      if (panel.zone !== zone || alpha < 0.05) return;
+      const k = alpha * (panel.readable ? 0.28 : 0.12);
+      if (k <= lean) return;
+      lean = k;
+      toText.set(...panel.at).sub(p).normalize();
+    });
+    if (lean > 0) ahead.lerp(toText, lean).normalize();
+    if (!gazeSet || opts.still) {
+      gaze.copy(ahead);
+      gazeSet = true;
+    } else gaze.lerp(ahead, 1 - Math.exp(-dt * 1.6)).normalize();
+    a.copy(p).add(gaze);
     look.x += (look.tx - look.x) * (1 - Math.exp(-dt * 2.5));
     look.y += (look.ty - look.y) * (1 - Math.exp(-dt * 2.5));
     if (held) {
@@ -333,9 +350,9 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
     }
     camera.updateMatrixWorld();
 
-    ambience(p.z);
+    ambience(p.z - CROSS);
     doors.forEach((d, i) => d.setOpen(smooth((DOORS[i] + 8 - p.z) / 4.5)));
-    const z = zoneOf(p.z);
+    const z = zoneOf(p.z - CROSS);
     if (z !== zone) {
       zone = z;
       opts.onZone(z);
@@ -346,7 +363,7 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
       // seen through its door from the world before: the last 12 m of a walk, all of it through a portal
       w.group.visible = z === i + 1 || (z === i && (d.portal || p.z < DOORS[i] + 12));
       // until the eye is through the door, the world beyond is drawn in its pane only
-      const before = p.z > DOORS[i] + 0.15;
+      const before = p.z > DOORS[i] + CROSS;
       d.glass.visible = before;
       if (d.through !== before || fresh.has(i)) {
         d.through = before;
