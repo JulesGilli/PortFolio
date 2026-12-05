@@ -37,6 +37,11 @@ avec le ciel du jeu en panorama derrière. Les copies des projets sont dans `C:\
    que l'écran. Une copie en 2048 pour les téléphones (`skyMapLight` dans `AMBIENCE`).
    Plusieurs panoramas le long du chemin, fondus selon la position, ont été essayés : les arbres lointains se
    dédoublent pendant le fondu. Un seul ciel, pris au milieu du chemin, reste le meilleur.
+   Les trois mondes sont pris en 1920 × 1080 et entraînés 60 000 pas ; le ciel est masqué un peu avant la portée du
+   splat (`splat_views.py … 1920x1080 <masque>` : Feel 200, Hors Antenne 110, Color GAP 150).
+   Color GAP, monde mat et bleu pâle : `-H 0` (pas de couleur selon l'angle, qui teintait les arbres de jaune et de
+   vert) et `-V f_dc_2,gt,0.5 -V f_dc_0,gt,0.4` (les valeurs de `-V` sont des couleurs : enlève les splats sombres ou
+   bleu vif appris dans le ciel, une tache noire entre un arbre et la montagne).
 
 Un monde à ciel ouvert (`outdoor: true` dans `AMBIENCE`) sort par un cadre en croix posé dans le paysage ; dans
 chaque porte, une vitre montre le ciel du monde suivant, qui n'est dessiné qu'à travers. Un monde en pente

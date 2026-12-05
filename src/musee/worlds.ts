@@ -40,9 +40,9 @@ export const HALL_AMBIENCE: Ambience = { bg: '#F2EFE6', sky: '#ffffff', ground: 
 export const AMBIENCE: Record<string, Ambience> = {
   'hello-garden': { bg: '#EAF2D7', sky: '#ffffff', ground: '#C5D2AC', hemi: 2.2, sun: 1.4, near: 8, far: 62 },
   eco: { bg: '#0B1020', sky: '#5CC8FF', ground: '#0B1020', hemi: 0.8, sun: 0.25, near: 4, far: 42 },
-  'hors-antenne': { bg: '#0C111C', skyMap: 'musee/hors-antenne-sky.jpg', sky: '#93A096', ground: '#1A201C', hemi: 1.1, sun: 0, near: 14, far: 80, outdoor: true },
+  'hors-antenne': { bg: '#0C111C', skyMap: 'musee/hors-antenne-sky.jpg', skyMapLight: 'musee/hors-antenne-sky-mobile.jpg', sky: '#93A096', ground: '#1A201C', hemi: 1.1, sun: 0, near: 14, far: 80, outdoor: true },
   feel: { bg: '#3A3C7E', skyMap: 'musee/feel-sky.jpg', skyMapLight: 'musee/feel-sky-mobile.jpg', sky: '#FFD9A8', ground: '#8A6A4A', hemi: 1.6, sun: 0.9, near: 120, far: 600, outdoor: true },
-  'color-gap': { bg: '#8CC8EC', skyMap: 'musee/color-gap-sky.jpg', sky: '#ffffff', ground: '#C9C4B6', hemi: 2.4, sun: 1.2, near: 30, far: 120, outdoor: true },
+  'color-gap': { bg: '#8CC8EC', skyMap: 'musee/color-gap-sky.jpg', skyMapLight: 'musee/color-gap-sky-mobile.jpg', sky: '#ffffff', ground: '#C9C4B6', hemi: 2.4, sun: 1.2, near: 30, far: 120, outdoor: true },
 };
 
 /* ---------- small helpers ---------- */
