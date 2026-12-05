@@ -51,6 +51,9 @@ def catmull(points, steps):
 
 def main():
     slug, ox, oz, heading, hour, out = sys.argv[1], float(sys.argv[2]), float(sys.argv[3]), float(sys.argv[4]), float(sys.argv[5]), sys.argv[6]
+    # optional: the pictures' size (default 1600x900)
+    size = sys.argv[7] if len(sys.argv) > 7 else "1600x900"
+    width, height = (int(v) for v in size.split("x"))
     keys = PATHS[slug]["keys"]
     # a little before the door and a little past the last key, so the edges of the walk are covered
     pos = [[0, -3, 1.65]] + [k[0] for k in keys] + [[0, 52, 1.65]]
@@ -69,7 +72,9 @@ def main():
         return math.degrees(math.atan2(wx, wz)) % 360, math.degrees(math.atan2(dz, math.hypot(dx, dy)))
 
     sx, sz = game(0, 24)  # the sky is taken from the middle of the walk
-    lines = ["heure %.2f largeur 1600 hauteur 900 ciel %.3f %.3f" % (hour, sx, sz)]
+    # the sky's views at 2048 px (a 4096 panorama, as sharp as a desktop screen), the world nearer than 200 m left
+    # out of it: short of the splat's 250 m, so the two overlap instead of leaving a ring that neither holds
+    lines = ["heure %.2f largeur %d hauteur %d ciel %.3f %.3f face 2048 masque 200" % (hour, width, height, sx, sz)]
     last = None
     station = 0
     for p, a in zip(P, A):

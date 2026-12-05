@@ -21,16 +21,22 @@ blender -b -P tools/musee/hors_antenne.py -- bake C:/Work/_Musee/hors-antenne pu
 Les trois mondes sont des splats appris sur ~1450 vues prises **dans le jeu** le long du chemin de la visite,
 avec le ciel du jeu en panorama derrière. Les copies des projets sont dans `C:\Work\_Musee` (jamais les dépôts).
 
-1. `python tools/musee/splat_views.py <slug> <x> <z> <cap> <heure> <dossier>/views.txt` : le chemin de
-   `paths.json` posé dans le monde du jeu.
+1. `python tools/musee/splat_views.py <slug> <x> <z> <cap> <heure> <dossier>/views.txt [1920x1080]` : le chemin de
+   `paths.json` posé dans le monde du jeu (et la taille des vues ; Feel est pris en 1920 × 1080).
 2. La capture : Feel par sa build (`-splat`, `CaptureMode.Splat.cs`) ; Hors Antenne et Color GAP par l'éditeur
    (`MuseeCapture.cs`, `-executeMethod … -splat`), Hors Antenne avec la lumière de son trailer (`-trailer`),
    Color GAP dans une scène composée pour le musée (`-compose`). Images RGBA (ciel transparent), poses, points
    de départ pris sur les surfaces du jeu, ciel en 26 vues.
 3. `python tools/musee/splat_poses.py <dossier>`, puis Brush (40 000 pas).
-4. `splat-transform` : `--decimate-adaptive 1200000` vers un .ply, puis `--sog-version 2` (la version 3 est mal
+4. `splat-transform` : `-B` pour recadrer (attention, la boîte se lit avec x et y inversés : pour garder y de -12 à
+   150 m, écrire `-150` et `12` ; vérifier avec `--stats null`), `--decimate-adaptive 1200000` vers un .ply (Feel :
+   1 800 000), puis `--sog-version 2` (la version 3 est mal
    lue par Spark : flou et aiguilles) → `public/musee/<slug>.sog` (~16 Mo) ; le ciel :
-   `blender -b -P tools/musee/splat_sky.py -- <dossier> public/musee/<slug>-sky.jpg [lo hi]`.
+   `blender -b -P tools/musee/splat_sky.py -- <dossier> public/musee/<slug>-sky.jpg [lo hi] [sky] [largeur]`.
+   Avec `face 2048` dans l'en-tête des vues (Feel), le ciel est pris en vues de 2048 px et assemblé en 4096 : aussi net
+   que l'écran. Une copie en 2048 pour les téléphones (`skyMapLight` dans `AMBIENCE`).
+   Plusieurs panoramas le long du chemin, fondus selon la position, ont été essayés : les arbres lointains se
+   dédoublent pendant le fondu. Un seul ciel, pris au milieu du chemin, reste le meilleur.
 
 Un monde à ciel ouvert (`outdoor: true` dans `AMBIENCE`) sort par un cadre en croix posé dans le paysage ; dans
 chaque porte, une vitre montre le ciel du monde suivant, qui n'est dessiné qu'à travers. Un monde en pente

@@ -184,8 +184,9 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
   // the game's own skies, for the worlds captured as splats
   const skyMaps: (THREE.Texture | null)[] = zones.map(() => null);
   zones.forEach((zn, i) => {
-    if (!zn.skyMap) return;
-    new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}${zn.skyMap}`, (tex) => {
+    const file = (light && zn.skyMapLight) || zn.skyMap;
+    if (!file) return;
+    new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}${file}`, (tex) => {
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       skyMaps[i] = tex;
