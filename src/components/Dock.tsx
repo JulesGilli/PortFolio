@@ -4,11 +4,12 @@ import { useCurrentCahier } from './Header';
 import { usePlayer } from './ui/Player';
 import { useAchievements } from './ui/Achievements';
 import { FEATURED, bySlug } from '../data/games';
+import { Glyph } from './ui/Glyph';
 
 const EMAIL = 'jules.gilli@live.fr';
 
 /** A label that shortens on a phone: the game is on screen, its name is not needed twice. */
-function Label({ short, full, mark }: { short: string; full: string; mark: string }) {
+function Label({ short, full, mark }: { short: string; full: string; mark: ReactNode }) {
   return (
     <>
       <span className="md:hidden">{short}</span>
@@ -33,7 +34,7 @@ export function Dock() {
   if (game?.build) {
     main = (
       <button type="button" className="dock-main" onClick={() => play(game)}>
-        <Label short={t('dock.playShort')} full={t('dock.play', { title: game.title })} mark="▶" />
+        <Label short={t('dock.playShort')} full={t('dock.play', { title: game.title })} mark={<Glyph name="play" />} />
       </button>
     );
   } else if (game?.itch) {
@@ -45,13 +46,13 @@ export function Dock() {
         rel="noopener noreferrer"
         onClick={() => trackPlay(game.slug, !!game.featured)}
       >
-        <Label short={t('dock.downloadShort')} full={t('dock.download', { title: game.title })} mark="↗" />
+        <Label short={t('dock.downloadShort')} full={t('dock.download', { title: game.title })} mark={<Glyph name="out" />} />
       </a>
     );
   } else if (game?.devlogs) {
     main = (
       <a className="dock-main" href={game.devlogs.playlist} target="_blank" rel="noopener noreferrer">
-        <Label short={t('devlogs.title')} full={t('devlogs.watch')} mark="↗" />
+        <Label short={t('devlogs.title')} full={t('devlogs.watch')} mark={<Glyph name="out" />} />
       </a>
     );
   } else {
@@ -67,7 +68,7 @@ export function Dock() {
       {main}
       <a href={`mailto:${EMAIL}`}>{t('dock.write')}</a>
       <a href="https://www.linkedin.com/in/jules-gilli/" target="_blank" rel="noopener noreferrer" className="dock-extra">
-        LinkedIn <span aria-hidden>↗</span>
+        LinkedIn <Glyph name="out" />
       </a>
     </nav>
   );

@@ -6,6 +6,7 @@ import { cahierStyle, useCahierSection } from '../issue';
 import { Masthead } from './ui/Masthead';
 import { useAchievements } from './ui/Achievements';
 import { FEATURED } from '../data/games';
+import { Glyph } from './ui/Glyph';
 
 const EMAIL = 'jules.gilli@live.fr';
 const LINKS = [
@@ -83,7 +84,7 @@ export function Contact() {
                   <li key={l.key} className="row-inv rule-in">
                     <a href={l.href} target="_blank" rel="noopener noreferrer" className="flex min-h-[56px] items-center justify-between px-1">
                       <span className="t-row">{l.label}</span>
-                      <span className="t-ui">↗</span>
+                      <span className="t-ui"><Glyph name="out" /></span>
                     </a>
                   </li>
                 ))}

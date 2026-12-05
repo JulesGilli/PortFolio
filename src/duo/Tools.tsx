@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { step, useScrollProgress, useTone } from './scroll';
 import { useAchievements } from '../components/ui/Achievements';
 import { toolsData } from '../data/toolsData';
+import { Glyph } from '../components/ui/Glyph';
 
 const count = (s: string) => parseInt(s.replace(/[^\d]/g, ''), 10) || 0;
 
@@ -63,11 +64,11 @@ export function Tools() {
                 {c >= 100 && <p className="d-label mt-2">{t('duo.tools.downloads')}</p>}
                 <p className="mt-5 flex gap-5 text-[17px]">
                   <a href={tool.link} target="_blank" rel="noopener noreferrer" className="d-link">
-                    Asset Store ↗
+                    Asset Store <Glyph name="out" />
                   </a>
                   {tool.documentationLink && (
                     <a href={tool.documentationLink} target="_blank" rel="noopener noreferrer" className="d-link">
-                      Doc ↗
+                      Doc <Glyph name="out" />
                     </a>
                   )}
                 </p>

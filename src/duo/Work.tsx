@@ -4,6 +4,7 @@ import { Lines, Mark } from './Mark';
 import { useReveal } from './scroll';
 import { usePlayer } from '../components/ui/Player';
 import { FEATURED, INDEXED, cahierOf, shotSrc, type Game } from '../data/games';
+import { Glyph } from '../components/ui/Glyph';
 
 const ALL = INDEXED.filter((g) => g.slug !== 'speed-typo');
 
@@ -52,7 +53,15 @@ function Card({ game, i, onOpen }: { game: Game; i: number; onOpen: (g: Game) =>
               onClick={() => play(game)}
               className="d-chip pointer-events-auto bg-[#121212] text-[#f2efe6] hover:bg-[#f2efe6] hover:text-[#121212]"
             >
-              {game.build ? `▶ ${t('duo.work.play')}` : `${t('duo.work.download')} ↗`}
+              {game.build ? (
+                <>
+                  <Glyph name="play" /> {t('duo.work.play')}
+                </>
+              ) : (
+                <>
+                  {t('duo.work.download')} <Glyph name="out" />
+                </>
+              )}
             </button>
           )}
         </div>

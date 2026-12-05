@@ -6,6 +6,7 @@ import { cahierStyle, useCahierSection } from '../issue';
 import { useAchievements } from './ui/Achievements';
 import { toolsData } from '../data/toolsData';
 import { FEATURED } from '../data/games';
+import { Glyph } from './ui/Glyph';
 
 function count(s: string): number {
   return parseInt(s.replace(/[^\d]/g, ''), 10) || 0;
@@ -63,11 +64,11 @@ export function Tools() {
                       <span className="t-ui flex gap-4 whitespace-nowrap md:justify-end">
                         {tool.documentationLink && (
                           <a href={tool.documentationLink} target="_blank" rel="noopener noreferrer" className="u-link">
-                            Doc ↗
+                            Doc <Glyph name="out" />
                           </a>
                         )}
                         <a href={tool.link} target="_blank" rel="noopener noreferrer" className="u-link">
-                          Asset Store ↗
+                          Asset Store <Glyph name="out" />
                         </a>
                       </span>
                     </div>

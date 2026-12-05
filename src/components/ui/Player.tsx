@@ -7,6 +7,7 @@ import { gamePath } from '../../lib/route';
 import { useScrollLock } from '../../lib/useScrollLock';
 import { useDialogFocus } from '../../lib/useDialogFocus';
 import { useAchievements } from './Achievements';
+import { Glyph } from './Glyph';
 
 type PlayerApi = {
   /** Open the in-site player for a game that has a build; otherwise open its itch page. */
@@ -119,7 +120,7 @@ function PlayerOverlay({ game, onClose }: { game: Game; onClose: () => void }) {
         <div className="flex items-center gap-3">
           {game.itch && (
             <a href={game.itch} target="_blank" rel="noopener noreferrer" className="t-ui u-link hidden sm:inline">
-              itch.io ↗
+              itch.io <Glyph name="out" />
             </a>
           )}
           <button type="button" onClick={onClose} className="btn btn-sm">
@@ -182,7 +183,7 @@ function PlayerOverlay({ game, onClose }: { game: Game; onClose: () => void }) {
                 ) : (
                   <>
                     <button type="button" className="btn mt-8 w-full md:w-auto" onClick={() => setLoaded(true)} data-autofocus>
-                      {t('player.load', { size: game.build?.sizeMB ?? 0 })} ▶
+                      {t('player.load', { size: game.build?.sizeMB ?? 0 })} <Glyph name="play" />
                     </button>
                     {game.build && game.build.sizeMB > 30 && <p className="t-meta ink2 mt-3">{t('player.wifi')}</p>}
                   </>

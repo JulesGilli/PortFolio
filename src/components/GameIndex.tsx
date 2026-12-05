@@ -7,6 +7,7 @@ import { Figure } from './ui/Figure';
 import { usePlayer } from './ui/Player';
 import { useAchievements } from './ui/Achievements';
 import { INDEXED, FEATURED, type Game } from '../data/games';
+import { Glyph } from './ui/Glyph';
 
 const PLATFORM: Record<string, string> = { web: 'web', win: 'win', mac: 'mac', linux: 'linux' };
 
@@ -66,7 +67,7 @@ export function GameIndex({ onOpenDossier }: { onOpenDossier: (g: Game) => void 
                     <span className="col-span-3 flex justify-start md:col-span-1 md:justify-end">
                       {g.build ? (
                         <button type="button" onClick={() => play(g)} className="btn btn-sm">
-                          {t('index.play')} ▶
+                          {t('index.play')} <Glyph name="play" />
                         </button>
                       ) : g.itch ? (
                         <a
@@ -76,12 +77,12 @@ export function GameIndex({ onOpenDossier }: { onOpenDossier: (g: Game) => void 
                           className="btn btn-ghost btn-sm"
                           onClick={() => trackPlay(g.slug, !!g.featured)}
                         >
-                          itch ↗
+                          itch <Glyph name="out" />
                         </a>
                       ) : (
                         g.devlogs && (
                           <a href={g.devlogs.playlist} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
-                            {t('devlogs.short')} ↗
+                            {t('devlogs.short')} <Glyph name="out" />
                           </a>
                         )
                       )}

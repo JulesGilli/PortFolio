@@ -4,6 +4,7 @@ import { Lines, Mark } from './Mark';
 import { step, useReveal, useScrollProgress } from './scroll';
 import { usePlayer } from '../components/ui/Player';
 import { GAMES, PLAYABLE_HERE, cahierOf, shotSrc } from '../data/games';
+import { Glyph } from '../components/ui/Glyph';
 
 const PLAYABLE = GAMES.filter((g) => g.build && g.slug !== 'speed-typo');
 
@@ -84,8 +85,8 @@ export function Reel() {
                     className="d-chip absolute bottom-2 left-2 min-h-[32px] bg-[#121212] px-2.5 py-1.5 text-[14px] text-[#f2efe6] hover:bg-[#f2efe6] hover:text-[#121212] md:bottom-3 md:left-3 md:min-h-[40px] md:px-[14px] md:text-[17px]"
                     aria-label={t('duo.reel.play', { title: g.title })}
                   >
-                    <span aria-hidden className="md:hidden">▶ {t('duo.work.play')}</span>
-                    <span aria-hidden className="hidden md:inline">▶ {t('duo.reel.play', { title: g.title })}</span>
+                    <span aria-hidden className="md:hidden"><Glyph name="play" /> {t('duo.work.play')}</span>
+                    <span aria-hidden className="hidden md:inline"><Glyph name="play" /> {t('duo.reel.play', { title: g.title })}</span>
                   </button>
                   <span className="d-label absolute bottom-4 right-4 hidden tabular-nums md:block">
                     {String(i + 1).padStart(2, '0')} / {String(PLAYABLE.length).padStart(2, '0')}

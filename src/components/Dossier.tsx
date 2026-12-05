@@ -10,6 +10,7 @@ import { cahierOf, INDEXED, type Game } from '../data/games';
 import { cahierStyle, pushIssue } from '../issue';
 import { useScrollLock } from '../lib/useScrollLock';
 import { isTopDialog, useDialogFocus } from '../lib/useDialogFocus';
+import { Glyph } from './ui/Glyph';
 
 const CONTROLS: Record<Game['controls'], string> = { keyboard: 'controls.keyboard', touch: 'controls.touch', both: 'controls.both', gamepad: 'controls.gamepad' };
 
@@ -87,7 +88,7 @@ export function Dossier({ game, onClose, onOpen }: { game: Game; onClose: () => 
             <PlayButtons game={game} className="mt-8" />
             {game.github && (
               <a href={game.github} target="_blank" rel="noopener noreferrer" className="t-ui u-link mt-4 block">
-                GitHub ↗
+                GitHub <Glyph name="out" />
               </a>
             )}
           </div>

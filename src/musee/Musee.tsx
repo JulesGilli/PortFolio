@@ -5,6 +5,7 @@ import { usePlayer } from '../components/ui/Player';
 import { MUSEUM, PANELS, PATH_LENGTH, SVH_PER_METRE, type Panel } from './plan';
 import { BASE_CAHIER, bySlug, cahierOf, type Game } from '../data/games';
 import type { MuseumHandle } from './engine';
+import { Glyph } from '../components/ui/Glyph';
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -174,12 +175,20 @@ export function Musee({ onOpen }: { onOpen: (g: Game) => void }) {
             <div className="flex flex-wrap gap-2">
               {(game.build || game.itch) && (
                 <button type="button" onClick={() => play(game)} className="d-chip" style={{ background: c.spot, color: c.onSpot }}>
-                  {game.build ? `▶ ${t('duo.reel.play', { title: game.title })}` : `${t('duo.work.download')} ${game.title} ↗`}
+                  {game.build ? (
+                    <>
+                      <Glyph name="play" /> {t('duo.reel.play', { title: game.title })}
+                    </>
+                  ) : (
+                    <>
+                      {t('duo.work.download')} {game.title} <Glyph name="out" />
+                    </>
+                  )}
                 </button>
               )}
               {!game.build && !game.itch && game.devlogs && (
                 <a href={game.devlogs.playlist} target="_blank" rel="noopener noreferrer" className="d-chip" style={{ background: c.spot, color: c.onSpot }}>
-                  {t('devlogs.watch')} ↗
+                  {t('devlogs.watch')} <Glyph name="out" />
                 </a>
               )}
               <button type="button" onClick={() => onOpen(game)} className="d-chip" style={{ background: c.ink, color: c.paper }}>

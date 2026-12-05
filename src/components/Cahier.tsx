@@ -7,6 +7,7 @@ import { usePlayer } from './ui/Player';
 import { useAchievements } from './ui/Achievements';
 import { cahierOf, devlogUrl, shotSrc, type Game, FEATURED } from '../data/games';
 import { cahierStyle, useCahierSection } from '../issue';
+import { Glyph } from './ui/Glyph';
 
 const PLATFORM: Record<string, string> = { web: 'Web', win: 'Windows', mac: 'macOS', linux: 'Linux' };
 
@@ -81,7 +82,7 @@ export function PlayButtons({ game, className = '' }: { game: Game; className?: 
     <div className={`flex flex-wrap items-center gap-x-6 gap-y-3 ${className}`}>
       {inSite ? (
         <button type="button" className="btn w-full md:w-auto" onClick={() => play(game)}>
-          {t('cahier.play')} ▶
+          {t('cahier.play')} <Glyph name="play" />
         </button>
       ) : (
         game.itch && (
@@ -93,13 +94,13 @@ export function PlayButtons({ game, className = '' }: { game: Game; className?: 
             className="btn w-full md:w-auto"
             onClick={() => trackPlay(game.slug, !!game.featured)}
           >
-            {t(`games.${game.slug}.cta`, { defaultValue: t('cahier.download') })} ↗
+            {t(`games.${game.slug}.cta`, { defaultValue: t('cahier.download') })} <Glyph name="out" />
           </a>
         )
       )}
       {inSite && game.itch && (
         <a href={game.itch} target="_blank" rel="noopener noreferrer" className="t-ui u-link">
-          itch.io ↗
+          itch.io <Glyph name="out" />
         </a>
       )}
       {/* the devlogs are the main action of a game that cannot be played or downloaded yet */}
@@ -110,7 +111,7 @@ export function PlayButtons({ game, className = '' }: { game: Game; className?: 
           rel="noopener noreferrer"
           className={inSite || game.itch ? 't-ui u-link' : 'btn w-full md:w-auto'}
         >
-          {inSite || game.itch ? t('devlogs.title') : t('devlogs.watch')} ↗
+          {inSite || game.itch ? t('devlogs.title') : t('devlogs.watch')} <Glyph name="out" />
         </a>
       )}
     </div>
@@ -129,7 +130,7 @@ export function Devlogs({ game, className = '' }: { game: Game; className?: stri
           {t('devlogs.title')} <span className="ink2">· {t('devlogs.count', { n: videos.length })}</span>
         </h2>
         <a href={playlist} target="_blank" rel="noopener noreferrer" className="t-ui u-link">
-          {t('devlogs.playlist')} ↗
+          {t('devlogs.playlist')} <Glyph name="out" />
         </a>
       </div>
       <ol className="t-cell">
@@ -139,7 +140,7 @@ export function Devlogs({ game, className = '' }: { game: Game; className?: stri
               <span className="t-meta ink2 w-6 shrink-0">{String(d.n).padStart(2, '0')}</span>
               <span className="flex-1">{d.title}</span>
               <span className="t-ui" aria-hidden>
-                ↗
+                <Glyph name="out" />
               </span>
             </a>
           </li>
