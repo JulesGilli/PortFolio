@@ -42,6 +42,24 @@ avec le ciel du jeu en panorama derrière. Les copies des projets sont dans `C:\
    Color GAP, monde mat et bleu pâle : `-H 0` (pas de couleur selon l'angle, qui teintait les arbres de jaune et de
    vert) et `-V f_dc_2,gt,0.5 -V f_dc_0,gt,0.4` (les valeurs de `-V` sont des couleurs : enlève les splats sombres ou
    bleu vif appris dans le ciel, une tache noire entre un arbre et la montagne).
+5. Une version légère de chaque monde : `--decimate-adaptive 400000` → `public/musee/<slug>-mobile.sog` (~5 Mo,
+   `LIGHT_SCENES` dans `plan.ts`).
+
+### Performance
+
+Un splat coûte les pixels qu'il couvre : sur une puce graphique de portable, la version complète tombait à 1 à 3
+images par seconde. Le site s'adapte donc à la machine (`adapt` dans `engine.ts`) :
+
+- tout le monde reçoit d'abord les versions légères (17 Mo pour les trois mondes) ; un téléphone s'en tient là ;
+- la résolution suit le coût de chaque image (le temps de la carte graphique quand le navigateur le donne, Chrome et
+  Edge ; sinon le temps entre deux images) pour tenir 60 images par seconde, entre 0,65 et 1,5 ; elle ne monte jamais
+  au-dessus de ce que le monde où l'on va peut tenir, pour qu'entrer dans un monde ne saccade pas ;
+- une carte qui a de la marge (jugée sur les versions légères, dans un monde) reçoit les versions complètes, chargées
+  en fond et fondues par-dessus ; si elles maintiennent la résolution trop bas, le site revient aux légères ;
+- pas d'anticrénelage (MSAA) : il rendait les splats 3,5 fois plus chers ; les bords sont lissés par la résolution.
+
+En développement, `museeQuality.get()` dans la console donne la résolution, le coût et la version affichée ;
+`museeQuality.tier('full')` force les versions complètes, `museeQuality.pin(1)` fige la résolution pour mesurer.
 
 Un monde à ciel ouvert (`outdoor: true` dans `AMBIENCE`) sort par un cadre en croix posé dans le paysage ; dans
 chaque porte, une vitre montre le ciel du monde suivant, qui n'est dessiné qu'à travers. Un monde en pente

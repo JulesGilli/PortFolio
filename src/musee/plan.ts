@@ -22,7 +22,10 @@ export const SCENES: Partial<Record<Slug, string>> = {
   'color-gap': 'musee/color-gap.sog',
 };
 
-/** The same worlds for phones and small screens: 400 000 splats each (about 5.5 MB instead of 11 to 27). */
+/**
+ * The same worlds, light: 400 000 splats each (about 5.5 MB instead of 11 to 27). Every visitor gets them first, a
+ * phone keeps them; a computer whose graphics card proves fast moves on to the full ones (engine.ts, adapt).
+ */
 export const LIGHT_SCENES: Partial<Record<Slug, string>> = {
   'hors-antenne': 'musee/hors-antenne-mobile.sog',
   feel: 'musee/feel-mobile.sog',

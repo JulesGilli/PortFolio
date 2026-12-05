@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import type { SparkRenderer, SplatMesh } from '@sparkjsdev/spark';
 import { BASE, DOORS, KEYS, L, LIGHT_SCENES, MUSEUM, SCENES, zoneOf, type V3 } from './plan';
 import { AMBIENCE, HALL_AMBIENCE, PORTAL_STENCIL, buildDoor, buildHall, buildPortal, buildWorld, paintGlass, throughPortal, type Ambience } from './worlds';
 import { cahierOf, bySlug } from '../data/games';
@@ -36,10 +37,16 @@ const smooth = (v: number) => {
 /** Throws if WebGL is unavailable: the page then keeps its flat fallback. */
 export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; still: boolean; onZone: (zone: number) => void }): MuseumHandle {
   const dpr = window.devicePixelRatio || 1;
-  // a phone, a tablet, a small window: the light worlds, and fewer pixels to fill with splats
-  const light = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 600;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 2, stencil: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(dpr, light ? 1.25 : 1.5));
+  // a phone, a tablet, a small window: the light worlds only, and their smaller skies
+  const phone = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 600;
+  // no multisampling: it made the splats cost three and a half times as much (each blend written four times). The
+  // edges are smoothed by the resolution instead, which goes up to 1.5 on a computer that has room for it
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'high-performance' });
+  // splats cost the pixels they cover: the resolution follows what the frames cost (adapt, below), from a modest start
+  const prMax = phone ? Math.min(dpr, 1.25) : 1.5;
+  const prMin = Math.min(prMax, 0.65);
+  let pr = Math.min(prMax, 1);
+  renderer.setPixelRatio(pr);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
@@ -76,50 +83,110 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
   // world one stands in around the pane ahead, the next one only inside it (the frame loop sets the stencil test).
   const splatPasses = new Map<number, THREE.ShaderMaterial>();
   const layerOf = (i: number) => 1 + i;
+
+  // Every world comes first in its light version (400 000 splats, about 5 MB): quick to load, and an ordinary laptop
+  // draws it smoothly. A graphics card that proves fast on it (adapt, below) gets the full versions, loaded behind
+  // and faded in; if they then hold the resolution down, it goes back to the light ones. A phone keeps the light ones.
+  type Tier = 'light' | 'full';
+  let tier: Tier = 'light';
+  interface Shown {
+    mesh: SplatMesh;
+    url: string;
+    tier: Tier;
+  }
+  const sets = MUSEUM.map(() => ({ spark: null as SparkRenderer | null, shown: null as Shown | null, kept: null as Shown | null }));
+  const fades: { i: number; from: Shown; to: Shown; start: number }[] = [];
+  const failed = new Set<string>();
+  const isSplat = (url?: string): url is string => !!url && /\.(ply|spz|sog|splat|ksplat)$/i.test(url);
+  const urlOf = (i: number, t: Tier) => (t === 'light' && LIGHT_SCENES[MUSEUM[i]]) || SCENES[MUSEUM[i]];
+
   async function loadSplat(i: number, url: string) {
     const { SparkRenderer, SplatMesh } = await import('@sparkjsdev/spark');
     if (disposed) return;
     const mesh = new SplatMesh({ url: `${base}${url}` });
     await mesh.initialized;
-    if (disposed) return;
-    // on a phone the splats' faint outer halos are cut a little sooner: less to blend, the same picture
-    const spark = new SparkRenderer({ renderer, ...(light ? { maxStdDev: Math.sqrt(5) } : {}) });
-    spark.material.stencilWrite = true;
-    spark.material.stencilRef = PORTAL_STENCIL;
-    spark.material.stencilZPass = THREE.KeepStencilOp;
-    spark.layers.set(layerOf(i));
-    mesh.traverse((o) => o.layers.set(layerOf(i)));
-    scene.add(spark);
-    // the placeholder goes, except what lives over the captured world (Color GAP's colours)
-    const w = worlds[i];
-    const keep = new Set(w.overSplat ? (w.sky ?? []) : []);
-    [...w.group.children].forEach((child) => {
-      if (keep.has(child)) return;
-      w.group.remove(child);
-      child.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (m.isMesh) m.geometry.dispose();
+    if (disposed) return void mesh.dispose();
+    const set = sets[i];
+    if (!set.spark) {
+      const spark = new SparkRenderer({ renderer });
+      spark.material.stencilWrite = true;
+      spark.material.stencilRef = PORTAL_STENCIL;
+      spark.material.stencilZPass = THREE.KeepStencilOp;
+      spark.layers.set(layerOf(i));
+      scene.add(spark);
+      // the placeholder goes, except what lives over the captured world (Color GAP's colours)
+      const w = worlds[i];
+      const keep = new Set(w.overSplat ? (w.sky ?? []) : []);
+      [...w.group.children].forEach((child) => {
+        if (keep.has(child)) return;
+        w.group.remove(child);
+        child.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (m.isMesh) m.geometry.dispose();
+        });
       });
-    });
-    w.group.add(mesh);
-    worlds[i] = { group: w.group, update: w.overSplat ? w.skyUpdate : undefined };
-    splatPasses.set(i, spark.material);
-    fresh.add(i);
+      worlds[i] = { group: w.group, update: w.overSplat ? w.skyUpdate : undefined };
+      splatPasses.set(i, spark.material);
+      set.spark = spark;
+    }
+    mesh.traverse((o) => o.layers.set(layerOf(i)));
+    show(i, { mesh, url, tier: url === LIGHT_SCENES[MUSEUM[i]] ? 'light' : 'full' });
   }
 
-  // the splats are heavy (tens of MB together): one after the other, in the order of the visit
-  let splatQueue: Promise<void> = Promise.resolve();
-  MUSEUM.forEach((slug, i) => {
-    const url = (light && LIGHT_SCENES[slug]) || SCENES[slug];
-    if (!url) return;
-    if (/\.(ply|spz|sog|splat|ksplat)$/i.test(url)) {
-      splatQueue = splatQueue.then(() =>
-        loadSplat(i, url).catch(() => {
-          /* keep the placeholder */
-        }),
-      );
+  /** A version of world i takes over: at once the first time, faded in over the one before after that. */
+  function show(i: number, next: Shown) {
+    const running = fades.findIndex((f) => f.i === i);
+    if (running >= 0) endFade(fades.splice(running, 1)[0]);
+    const set = sets[i];
+    const prev = set.shown;
+    // on the light version the splats' faint outer halos are cut a little sooner: less to blend, the same picture
+    if (set.spark) set.spark.maxStdDev = Math.sqrt(next.tier === 'light' ? 5 : 8);
+    next.mesh.opacity = prev ? 0 : 1;
+    worlds[i].group.add(next.mesh);
+    set.shown = next;
+    fresh.add(i);
+    if (prev) fades.push({ i, from: prev, to: next, start: performance.now() });
+  }
+  function endFade(f: (typeof fades)[number]) {
+    f.to.mesh.opacity = 1;
+    worlds[f.i].group.remove(f.from.mesh);
+    // a light version stays in memory (it is small) in case the full one proves too heavy; a full one let go is freed
+    if (f.from.tier === 'light') sets[f.i].kept = f.from;
+    else f.from.mesh.dispose();
+  }
+
+  // the splat files, one at a time (tens of MB together): the world one is in or about to enter first, then the next
+  let loading = false;
+  function pump() {
+    if (loading || disposed) return;
+    const from = Math.max(0, zone - 1);
+    for (let k = 0; k < MUSEUM.length; k++) {
+      const i = (from + k) % MUSEUM.length;
+      const url = urlOf(i, tier);
+      const set = sets[i];
+      if (!isSplat(url) || set.shown?.url === url || failed.has(url)) continue;
+      if (set.kept?.url === url) {
+        // back to the version kept in memory
+        const kept = set.kept;
+        set.kept = null;
+        show(i, kept);
+        continue;
+      }
+      loading = true;
+      loadSplat(i, url)
+        // the world keeps what it shows (its placeholder at worst)
+        .catch(() => failed.add(url))
+        .finally(() => {
+          loading = false;
+          pump();
+        });
       return;
     }
+  }
+
+  MUSEUM.forEach((slug, i) => {
+    const url = (phone && LIGHT_SCENES[slug]) || SCENES[slug];
+    if (!url || isSplat(url)) return;
     gltf.load(
       `${base}${url}`,
       (res) => {
@@ -184,7 +251,7 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
   // the game's own skies, for the worlds captured as splats
   const skyMaps: (THREE.Texture | null)[] = zones.map(() => null);
   zones.forEach((zn, i) => {
-    const file = (light && zn.skyMapLight) || zn.skyMap;
+    const file = (phone && zn.skyMapLight) || zn.skyMap;
     if (!file) return;
     new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}${file}`, (tex) => {
       tex.mapping = THREE.EquirectangularReflectionMapping;
@@ -309,8 +376,130 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
   // never cuts its pane, and the world left behind is never seen around it)
   const CROSS = 0.25;
 
+  // What the frames cost: the GPU's own time when the browser gives it (Chrome, Edge), else the time between frames.
+  // The resolution follows it, and a fast card gets the full worlds (see the light and full versions above).
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  let timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  /** a frame: what it cost, at which resolution, where, and which version of the world it drew (none in the hall) */
+  interface Cost {
+    ms: number;
+    pr: number;
+    zone: number;
+    tier: Tier | null;
+  }
+  const queries: { q: WebGLQuery; at: number; frame: Omit<Cost, 'ms'> }[] = [];
+  const costs: Cost[] = [];
+  // what each world costs per pixel, at worst lately: the resolution does not climb above what the world one is in
+  // (in the hall, the first one) can afford, so that walking from the cheap hall into a world does not stutter
+  const zoneCost: number[] = [];
+  // ms of drawing per frame: 60 images a second, with room for the rest
+  const TARGET = 13;
+  // the full worlds cost 1.8 to 2.3 times the light ones (measured on all three, same view and resolution)
+  const FULL_COST = 2.5;
+  const saveData = !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  // the full worlds are still to be judged: never on a phone, nor without the GPU's own time to judge by
+  let judging = !phone && !saveData && !!timer && MUSEUM.some((s) => isSplat(SCENES[s]) && SCENES[s] !== LIGHT_SCENES[s]);
+  const judged: number[] = [];
+  let heavy = 0;
+  let calm = 0;
+  let ceiling = prMax;
+  let vsync = Infinity;
+  let nextAdapt = 0;
+  let lastChange = 0;
+  let lastCost = 0;
+  // long pauses while a full world is shown (some machines get them with Spark and a big world, every half second)
+  const hitches: number[] = [];
+  // dev: a resolution held still, to measure
+  let pinned = false;
+
+  function setTier(t: Tier) {
+    tier = t;
+    judging = false;
+    zoneCost.length = 0;
+    hitches.length = 0;
+    pump();
+  }
+
+  function setPr(next: number, now: number) {
+    next = Math.min(prMax, Math.max(prMin, next));
+    if (Math.abs(next / pr - 1) < 0.08) return;
+    pr = next;
+    lastChange = now;
+    renderer.setPixelRatio(pr);
+  }
+
+  function readTimer(now: number) {
+    if (!timer) return;
+    const disjoint = gl.getParameter(timer.GPU_DISJOINT_EXT);
+    for (let r = queries[0]; r && gl.getQueryParameter(r.q, gl.QUERY_RESULT_AVAILABLE); r = queries[0]) {
+      queries.shift();
+      if (!disjoint) costs.push({ ms: gl.getQueryParameter(r.q, gl.QUERY_RESULT) / 1e6, ...r.frame });
+      gl.deleteQuery(r.q);
+    }
+    // a timer that never answers: go by the time between frames
+    if (queries.length && now - queries[0].at > 3000) {
+      queries.splice(0).forEach((r) => gl.deleteQuery(r.q));
+      timer = null;
+      judging = false;
+    }
+  }
+
+  function adapt(now: number) {
+    if (pinned) return void (costs.length = 0);
+    if (costs.length < 2) return;
+    const median = (v: number[]) => v.sort((x, y) => x - y)[v.length >> 1];
+    // each frame's cost; with the GPU's time, brought to the resolution of now (the drawing grows with the pixels)
+    const at = costs.map((c) => (timer ? c.ms * (pr / c.pr) ** 2 : c.ms));
+    // the last two frames far too slow (a heavy view has just come in): no waiting
+    const lastTwo = Math.min(at[at.length - 1], at[at.length - 2]);
+    const urgent = lastTwo > (timer ? TARGET * 2.5 : Math.max(50, vsync * 3));
+    if (!urgent && (now < nextAdapt || (costs.length < 8 && now < nextAdapt + 500))) return;
+    nextAdapt = now + 500;
+    const m = urgent ? lastTwo : median(at);
+    if (timer) {
+      lastCost = m;
+      for (let z = 1; z <= MUSEUM.length; z++) {
+        const here = costs.filter((c) => c.zone === z && c.tier).map((c) => c.ms / c.pr ** 2);
+        if (here.length >= 4) zoneCost[z] = Math.max(median(here), (zoneCost[z] ?? 0) * 0.97);
+      }
+      const known = zoneCost[Math.max(1, zone)];
+      const cap = known ? Math.sqrt(TARGET / known) : 1;
+      const next = pr * Math.sqrt(TARGET / Math.max(m, 0.1));
+      // down at once, up a step at a time
+      if (next < pr) setPr(Math.max(next, pr * (urgent ? 0.45 : 0.6)), now);
+      else if (now - lastChange > 1000 && cap > pr) setPr(Math.min(next, pr * 1.3, cap), now);
+      // a fast card gets the full worlds, if they would still be drawn sharp: judged on the light ones, in a world
+      if (judging) {
+        costs.forEach((c) => c.tier === 'light' && judged.push(c.ms / c.pr ** 2));
+        if (judged.length >= 40) {
+          judging = false;
+          if (median(judged) * Math.min(prMax, 1.1) ** 2 * FULL_COST < TARGET * 1.2) setTier('full');
+        }
+      }
+      // and goes back to the light ones if the full ones keep the resolution low (or stutter: see frame)
+      if (tier === 'full' && costs.some((c) => c.tier === 'full')) {
+        heavy = pr < Math.min(1, prMax) * 0.8 ? heavy + 1 : 0;
+        if (heavy >= 6) setTier('light');
+      }
+    } else {
+      // no GPU time: the time between frames only says whether they keep pace with the screen
+      vsync = Math.min(vsync, Math.max(m, 4));
+      if (m > Math.max(20, vsync * 1.5)) {
+        // too slow: down at once, and not back up this high in this part of the visit
+        ceiling = Math.min(ceiling, pr * 0.95);
+        setPr(pr * Math.max(0.6, Math.sqrt((vsync * 1.1) / m)), now);
+        calm = 0;
+      } else if (m < vsync * 1.2 && ++calm >= 3) {
+        calm = 0;
+        setPr(Math.min(ceiling, pr * 1.15), now);
+      }
+    }
+    costs.length = 0;
+  }
+
   function frame(now: number) {
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const gap = now - last;
+    const dt = Math.min(0.1, gap / 1000);
     last = now;
     shown = opts.still ? target : shown + (target - shown) * (1 - Math.exp(-dt * 3));
     if (Math.abs(target - shown) < 1e-6) shown = target;
@@ -356,8 +545,27 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
     const z = zoneOf(p.z - CROSS);
     if (z !== zone) {
       zone = z;
+      ceiling = prMax;
       opts.onZone(z);
     }
+    // a world's new version fades in over the one it replaces
+    for (let k = fades.length - 1; k >= 0; k--) {
+      const f = fades[k];
+      const u = clamp01((now - f.start) / 1000);
+      f.to.mesh.opacity = smooth(u);
+      if (u >= 1) endFade(fades.splice(k, 1)[0]);
+    }
+    // which version of the world one stands in this frame draws (none in the hall or during a fade)
+    const drawing = z >= 1 && !fades.length ? (sets[z - 1].shown?.tier ?? null) : null;
+    // a full world that stutters (once every file has come: loading one stutters too) goes back to light
+    if (gap > 100 && gap < 2000 && drawing === 'full' && !loading) {
+      hitches.push(now);
+      while (hitches[0] < now - 4000) hitches.shift();
+      if (hitches.length >= 4) setTier('light');
+    }
+    const ext = queries.length < 8 ? timer : null;
+    const query = ext && gl.createQuery();
+    if (ext && query) gl.beginQuery(ext.TIME_ELAPSED_EXT, query);
     const time = now / 1000;
     worlds.forEach((w, i) => {
       const d = doors[i];
@@ -391,6 +599,12 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
       renderer.autoClear = true;
       scene.background = sky;
     }
+    if (ext && query) {
+      gl.endQuery(ext.TIME_ELAPSED_EXT);
+      queries.push({ q: query, at: now, frame: { pr, zone: z, tier: drawing } });
+    } else if (!timer && gap < 250) costs.push({ ms: gap, pr, zone: z, tier: drawing });
+    readTimer(now);
+    adapt(now);
     placePanels(z);
     raf = visible ? requestAnimationFrame(frame) : 0;
   }
@@ -420,6 +634,20 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
   });
   io.observe(canvas);
 
+  pump();
+  if (import.meta.env.DEV)
+    Object.assign(window, {
+      museeQuality: {
+        get: () => ({ pixelRatio: +pr.toFixed(2), cost: +lastCost.toFixed(1), tier, timer: !!timer, judging, shown: sets.map((s) => s.shown?.url ?? null) }),
+        tier: setTier,
+        pin: (v: number | null, noTimer?: boolean) => {
+          pinned = v !== null;
+          if (v !== null) renderer.setPixelRatio((pr = v));
+          if (noTimer) timer = null;
+        },
+      },
+    });
+
   return {
     setProgress(v) {
       target = clamp01(v);
@@ -446,6 +674,12 @@ export function createMuseum(canvas: HTMLCanvasElement, opts: { start: number; s
       io.disconnect();
       window.removeEventListener('pointermove', onPointer);
       document.documentElement.removeEventListener('mouseleave', onLeave);
+      queries.splice(0).forEach((r) => gl.deleteQuery(r.q));
+      fades.forEach((f) => f.from.mesh.dispose());
+      sets.forEach((s) => {
+        s.shown?.mesh.dispose();
+        s.kept?.mesh.dispose();
+      });
       scene.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (mesh.isMesh) {
